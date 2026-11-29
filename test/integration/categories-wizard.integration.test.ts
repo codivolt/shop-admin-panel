@@ -1,3 +1,4 @@
+/// <reference types="jest" />
 import { categorySchema } from '../../src/lib/categories-wizard';
 
 describe('category wizard schema', () => {

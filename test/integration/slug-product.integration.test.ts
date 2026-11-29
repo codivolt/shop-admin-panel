@@ -1,3 +1,4 @@
+/// <reference types="jest" />
 import { slugify } from '../../src/lib/slugify';
 import { productSchema } from '../../src/lib/product-schema';
 
