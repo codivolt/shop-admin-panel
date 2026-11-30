@@ -17,6 +17,9 @@ import FeaturedProductsPage from './pages/products/FeaturedProductsPage';
 import BrandsPage from './pages/brands/BrandsPage';
 import BrandAddPage from './pages/brands/BrandAddPage';
 import BrandEditPage from './pages/brands/BrandEditPage';
+import ArticlesPage from './pages/articles/ArticlesPage';
+import ArticleAddPage from './pages/articles/ArticleAddPage';
+import ArticleEditPage from './pages/articles/ArticleEditPage';
 import UsersPage from './pages/users/UsersPage';
 import UserAddPage from './pages/users/UserAddPage';
 import UserEditPage from './pages/users/UserEditPage';
@@ -135,6 +138,37 @@ export default function App() {
                 element={
                   <PermissionGuard permission={PERMISSIONS.BRANDS_UPDATE}>
                     <BrandEditPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="articles"
+                element={
+                  <PermissionGuard
+                    permission={[
+                      PERMISSIONS.ARTICLES_VIEW,
+                      PERMISSIONS.ARTICLES_CREATE,
+                      PERMISSIONS.ARTICLES_UPDATE,
+                      PERMISSIONS.ARTICLES_DELETE,
+                    ]}
+                  >
+                    <ArticlesPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="articles/add"
+                element={
+                  <PermissionGuard permission={PERMISSIONS.ARTICLES_CREATE}>
+                    <ArticleAddPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="articles/:id/edit"
+                element={
+                  <PermissionGuard permission={PERMISSIONS.ARTICLES_UPDATE}>
+                    <ArticleEditPage />
                   </PermissionGuard>
                 }
               />
