@@ -15,6 +15,7 @@ const categorySchema = z.object({
   name: z.string().min(1, 'نام دسته‌بندی الزامی است'),
   description: z.string().optional(),
   isActive: z.boolean().optional(),
+  imageUrl: z.string().optional(),
 });
 
 type CategoryFormData = z.infer<typeof categorySchema>;
@@ -25,10 +26,16 @@ interface Category {
   slug: string;
   description: string | null;
   parentId: string | null;
+  imageUrl: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 }
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+const toAbsoluteImage = (url: string | null | undefined) =>
+  !url ? null : url.startsWith('http') ? url : API_BASE + url;
 
 interface CategoryAttribute {
   id: string;
@@ -126,10 +133,39 @@ export default function CategoriesWizardPage() {
     formState: { errors },
   } = useForm<CategoryFormData>({
     resolver: zodResolver(categorySchema),
-    defaultValues: { name: '', description: '', isActive: true },
+    defaultValues: { name: '', description: '', isActive: true, imageUrl: '' },
   });
 
   const isActive = watch('isActive');
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const handleImageChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post<{ imageUrl: string }>('/categories/upload-image', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setValue('imageUrl', res.data.imageUrl);
+      setImagePreview(toAbsoluteImage(res.data.imageUrl));
+      toast.success('تصویر دسته‌بندی آپلود شد');
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'خطا در آپلود تصویر دسته‌بندی');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const removeImage = () => {
+    setValue('imageUrl', '');
+    setImagePreview(null);
+  };
 
   const [attributes, setAttributes] = useState<WizardAttribute[]>([
     { id: Date.now().toString(), name: '', type: 'select', options: [], isRequired: false, sortOrder: 0 },
@@ -191,7 +227,13 @@ export default function CategoriesWizardPage() {
       setInitialLoading(true);
       api.get<Category>(`/categories/${id}`).then((res) => {
         const cat = res.data;
-        reset({ name: cat.name, description: cat.description || '', isActive: cat.isActive });
+        reset({
+          name: cat.name,
+          description: cat.description || '',
+          isActive: cat.isActive,
+          imageUrl: cat.imageUrl || '',
+        });
+        setImagePreview(toAbsoluteImage(cat.imageUrl));
         setCreatedCategoryId(cat.id);
         setStep(1);
       });
@@ -385,6 +427,50 @@ export default function CategoriesWizardPage() {
                 {errors.description && (
                   <p className="text-xs font-medium text-[#f87171]">{errors.description.message}</p>
                 )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="block text-xs font-medium text-muted">تصویر دسته‌بندی</label>
+                  {imagePreview && (
+                    <Button type="button" variant="outline" size="sm" onClick={removeImage}>
+                      حذف تصویر
+                    </Button>
+                  )}
+                </div>
+                <div
+                  onClick={() => document.getElementById('category-image-input')?.click()}
+                  className={
+                    imagePreview
+                      ? "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border-strong bg-primary/10 p-4 transition-all"
+                      : "relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-surface-2 p-4 transition-all hover:border-primary"
+                  }
+                >
+                  <input
+                    id="category-image-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="hidden"
+                  />
+                  {uploadingImage ? (
+                    <span className="text-xs font-medium text-primary">در حال آپلود…</span>
+                  ) : imagePreview ? (
+                    <img
+                      src={imagePreview}
+                      alt="پیش‌نمایش تصویر دسته‌بندی"
+                      className="h-40 w-full max-w-xs rounded-lg object-cover shadow-md"
+                    />
+                  ) : (
+                    <>
+                      <svg className="h-7 w-7 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                      <span className="text-sm font-medium text-muted-soft">انتخاب تصویر دسته‌بندی</span>
+                      <span className="text-xs text-muted">JPG, PNG, WEBP</span>
+                    </>
+                  )}
+                </div>
               </div>
 
               <button
