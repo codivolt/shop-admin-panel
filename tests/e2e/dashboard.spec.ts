@@ -17,10 +17,14 @@ test.describe("Dashboard", () => {
   }) => {
     await authenticateAndGo(page, "/dashboard");
     await expect(page.locator("h1").first()).toContainText("داشبورد");
-    await expect(page.getByText("فروش کلی")).toBeVisible();
-    await expect(page.getByText("سفارشات جدید")).toBeVisible();
-    await expect(page.getByText("کاربران فعال")).toBeVisible();
-    await expect(page.getByText("درآمد روزانه")).toBeVisible();
+    await expect(page.getByText("تعداد فروش")).toBeVisible();
+    await expect(page.getByText("مبلغ فروش")).toBeVisible();
+    await expect(page.getByText("تعداد سفارش")).toBeVisible();
+    await expect(page.getByText("میانگین ارزش سفارش")).toBeVisible();
+    await expect(page.getByTestId("sales-chart")).toBeVisible();
+    await expect(page.getByTestId("best-sellers-chart")).toBeVisible();
+    await expect(page.getByTestId("status-chart")).toBeVisible();
+    await expect(page.getByText("محصول تست")).toBeVisible();
   });
 
   test("navigates to categories from sidebar", async ({ page }) => {

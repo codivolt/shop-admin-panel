@@ -67,6 +67,33 @@ const mockRoutes = async (page: any) => {
   await page.route(new RegExp(`^${API_BASE}/products`), (route) => {
     route.fulfill(mockJson({ data: [], total: 0, totalPages: 1 }));
   });
+  await page.route(new RegExp(`^${API_BASE}/dashboard`), (route) => {
+    route.fulfill(
+      mockJson({
+        range: { from: "2024-01-01", to: "2024-01-31" },
+        summary: {
+          totalOrders: 5,
+          paidOrders: 3,
+          totalRevenue: 1500000,
+          averageOrderValue: 500000,
+          uniqueCustomers: 2,
+        },
+        bestSellingProducts: [
+          {
+            productId: "p1",
+            name: "محصول تست",
+            slug: "test-product",
+            imageUrl: null,
+            quantitySold: 4,
+            revenue: 1200000,
+          },
+        ],
+        salesOverTime: [{ date: "2024-01-02", orders: 2, revenue: 900000 }],
+        statusBreakdown: [{ name: "در انتظار", value: 5 }],
+        paymentBreakdown: [{ name: "پرداخت شده", value: 3 }],
+      }),
+    );
+  });
   await page.route(new RegExp(`^${API_BASE}/orders`), (route) => {
     route.fulfill(mockJson({ data: [], total: 0, totalPages: 1 }));
   });
