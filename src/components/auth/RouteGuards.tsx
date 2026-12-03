@@ -14,6 +14,20 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * Keeps authenticated users out of guest-only pages (e.g. the login page).
+ * While a valid token exists there is no reason to show the login form again.
+ */
+export function PublicOnlyRoute({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+}
+
 export function PermissionGuard({
   permission,
   children,

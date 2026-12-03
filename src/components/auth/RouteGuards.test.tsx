@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
-import { PermissionGuard, ProtectedRoute } from './RouteGuards';
+import { PermissionGuard, ProtectedRoute, PublicOnlyRoute } from './RouteGuards';
 import { renderWithProviders } from '../../test/render';
 import { store } from '../../store';
 import { loginSuccess, logout } from '../../store/authSlice';
@@ -24,6 +24,16 @@ function renderGuard(node: React.ReactNode) {
       <Route path="/dashboard" element={<div>داشبورد</div>} />
     </Routes>,
     { route: '/secret' },
+  );
+}
+
+function renderLoginGuard(node: React.ReactNode) {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/login" element={node} />
+      <Route path="/dashboard" element={<div>داشبورد</div>} />
+    </Routes>,
+    { route: '/login' },
   );
 }
 
@@ -49,6 +59,26 @@ describe('RouteGuards', () => {
       </ProtectedRoute>,
     );
     expect(screen.getByText('محتوای محافظت‌شده')).toBeInTheDocument();
+  });
+
+  it('redirects authenticated users away from the login page', () => {
+    store.dispatch(loginSuccess({ token: 't', user }));
+    renderLoginGuard(
+      <PublicOnlyRoute>
+        <div>فرم ورود</div>
+      </PublicOnlyRoute>,
+    );
+    expect(screen.getByText('داشبورد')).toBeInTheDocument();
+    expect(screen.queryByText('فرم ورود')).not.toBeInTheDocument();
+  });
+
+  it('shows the login page to guests', () => {
+    renderLoginGuard(
+      <PublicOnlyRoute>
+        <div>فرم ورود</div>
+      </PublicOnlyRoute>,
+    );
+    expect(screen.getByText('فرم ورود')).toBeInTheDocument();
   });
 
   it('allows super admins through PermissionGuard', () => {

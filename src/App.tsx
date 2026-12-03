@@ -3,7 +3,7 @@ import { Provider } from 'react-redux';
 import { store } from './store';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { ProtectedRoute, PermissionGuard } from './components/auth/RouteGuards';
+import { ProtectedRoute, PermissionGuard, PublicOnlyRoute } from './components/auth/RouteGuards';
 import LoginPage from './pages/LoginPage';
 import MainLayout from './components/layout/MainLayout';
 import DashboardPage from './pages/dashboard/DashboardPage';
@@ -56,7 +56,14 @@ export default function App() {
             }}
           />
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <LoginPage />
+                </PublicOnlyRoute>
+              }
+            />
             <Route
               path="/"
               element={
