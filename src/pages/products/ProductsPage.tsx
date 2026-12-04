@@ -3,18 +3,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteProduct, getProducts } from '../../features/products/api';
 import Button from '../../components/button/Button';
 import toast from 'react-hot-toast';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import DataTable, { type Column } from '../../components/table/DataTable';
 import StatCard from '../../components/stats/StatCard';
 import StatGrid from '../../components/stats/StatGrid';
-import Modal from '../../components/layout/Modal';
-import Breadcrumb from '../../components/layout/Breadcrumb';
 import PageHeader from '../../components/layout/PageHeader';
 import AccessDenied from '../../components/layout/AccessDenied';
 import { useAppSelector } from '../../hooks/useRedux';
 import { PERMISSIONS } from '../../constants';
 import { formatCurrency } from '../../lib/format';
-
+import QueryErrorState from '../../components/layout/QueryErrorState';
+import StatusPill from '../../components/table/StatusPill';
+import RowAction from '../../components/table/RowAction';
+import ConfirmDeleteModal from '../../components/layout/ConfirmDeleteModal';
 interface Product {
   id: string;
   name: string;
@@ -28,7 +29,6 @@ interface Product {
   createdAt: string;
   updatedAt: string;
 }
-
 function StockBadge({ stock }: { stock: number }) {
   const tone =
     stock <= 0
@@ -36,7 +36,6 @@ function StockBadge({ stock }: { stock: number }) {
       : stock <= 5
         ? { cls: 'bg-[rgba(245,158,11,0.12)] text-amber-400', dot: 'bg-amber-400', label: 'کم‌موجود' }
         : { cls: 'bg-[rgba(16,185,129,0.12)] text-emerald-400', dot: 'bg-emerald-400', label: 'موجود' };
-
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone.cls}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
@@ -44,7 +43,6 @@ function StockBadge({ stock }: { stock: number }) {
     </span>
   );
 }
-
 export default function ProductsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -53,11 +51,9 @@ export default function ProductsPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
-
   useEffect(() => {
     setPage(1);
   }, [search]);
-
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['products', page, limit, search],
     queryFn: async () => {
@@ -65,12 +61,10 @@ export default function ProductsPage() {
       return res.data;
     },
   });
-
   const products: Product[] = data?.data ?? [];
   const total = data?.total ?? 0;
   const activeCount = products.filter((p) => p.isActive).length;
   const lowStockCount = products.filter((p) => p.stock <= 5).length;
-
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await deleteProduct(id);
@@ -84,7 +78,6 @@ export default function ProductsPage() {
       toast.error(err.response?.data?.message || 'خطا در حذف محصول');
     },
   });
-
   const { user } = useAppSelector((state: any) => state.auth);
   const permissions = user?.permissions || [];
   const isSuperAdmin = user?.role === 'super_admin';
@@ -92,7 +85,6 @@ export default function ProductsPage() {
   const canUpdate = isSuperAdmin || permissions.includes(PERMISSIONS.PRODUCTS_UPDATE);
   const canDelete = isSuperAdmin || permissions.includes(PERMISSIONS.PRODUCTS_DELETE);
   const canCreate = isSuperAdmin || permissions.includes(PERMISSIONS.PRODUCTS_CREATE);
-
   const columns: Column<Product>[] = useMemo(
     () => [
       {
@@ -138,16 +130,7 @@ export default function ProductsPage() {
         width: '12%',
         align: 'center',
         render: (value: boolean) => (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-              value
-                ? 'bg-[rgba(16,185,129,0.12)] text-emerald-400'
-                : 'bg-surface-2 text-muted'
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${value ? 'bg-emerald-400' : 'bg-muted-soft'}`} />
-            {value ? 'فعال' : 'غیرفعال'}
-          </span>
+          <StatusPill active={value} />
         ),
       },
       {
@@ -158,28 +141,10 @@ export default function ProductsPage() {
         render: (_value, row) => (
           <div className="flex items-center justify-center gap-1.5">
             {canUpdate && (
-              <Link
-                to={`/products/${row.id}/edit`}
-                title="ویرایش"
-                aria-label={`ویرایش ${row.name}`}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-card-from to-card-to text-muted shadow-md shadow-black/10 dark:shadow-black/30 transition-all hover:text-primary active:scale-95"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </Link>
+              <RowAction kind="edit" to={`/products/${row.id}/edit`} name={row.name} />
             )}
             {canDelete && (
-              <button
-                onClick={() => setDeleteTarget(row)}
-                title="حذف"
-                aria-label={`حذف ${row.name}`}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-card-from to-card-to text-muted shadow-md shadow-black/10 dark:shadow-black/30 transition-all hover:text-secondary active:scale-95"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
+              <RowAction kind="delete" onClick={() => setDeleteTarget(row)} name={row.name} />
             )}
           </div>
         ),
@@ -187,29 +152,7 @@ export default function ProductsPage() {
     ],
     []
   );
-
-  if (error) {
-    return (
-      <div className="space-y-4">
-        <Breadcrumb />
-        <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-surface p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[rgba(239,68,68,0.10)] text-red-400">
-            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.6">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77-1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <p className="font-semibold text-fg">خطا در بارگذاری محصولات</p>
-            <p className="mt-1 text-sm text-muted">اتصال به سرور برقرار نشد. دوباره تلاش کنید.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            تلاش دوباره
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
+  if (error) return <QueryErrorState title="خطا در بارگذاری محصولات" onRetry={refetch} />;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -228,7 +171,6 @@ export default function ProductsPage() {
       </>
     }
       />
-
       {/* Stats */}
       <StatGrid cols={3}>
         <StatCard
@@ -265,7 +207,6 @@ export default function ProductsPage() {
           }
         />
       </StatGrid>
-
       {/* Table */}
       {!canView ? (
         <AccessDenied resource="محصولات" />
@@ -290,37 +231,17 @@ export default function ProductsPage() {
           className={isFetching && !isLoading ? 'opacity-70 transition-opacity' : 'transition-opacity'}
         />
       )}
-
       {/* Delete confirmation */}
-      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="حذف محصول" size="sm">
-        <div className="space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[rgba(239,68,68,0.10)] text-red-400">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77-1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <p className="text-sm leading-6 text-muted">
-              محصول <span className="font-semibold text-fg">«{deleteTarget?.name}»</span> برای
-              همیشه حذف می‌شود. این عمل قابل بازگشت نیست.
-            </p>
-          </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => setDeleteTarget(null)}>
-              انصراف
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              className="w-full sm:w-auto"
-              isLoading={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-            >
-              حذف محصول
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      <ConfirmDeleteModal
+        open={!!deleteTarget}
+        title="حذف محصول"
+        message={<>محصول <span className="font-semibold text-fg">«{deleteTarget?.name}»</span> برای
+              همیشه حذف می‌شود. این عمل قابل بازگشت نیست.</>}
+        confirmLabel="حذف محصول"
+        loading={deleteMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+      />
     </div>
   );
 }

@@ -7,13 +7,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import DataTable, { type Column } from '../../components/table/DataTable';
 import StatCard from '../../components/stats/StatCard';
 import StatGrid from '../../components/stats/StatGrid';
-import Modal from '../../components/layout/Modal';
-import Breadcrumb from '../../components/layout/Breadcrumb';
 import PageHeader from '../../components/layout/PageHeader';
 import AccessDenied from '../../components/layout/AccessDenied';
 import { useAppSelector } from '../../hooks/useRedux';
 import { PERMISSIONS } from '../../constants';
-
+import QueryErrorState from '../../components/layout/QueryErrorState';
+import StatusPill from '../../components/table/StatusPill';
+import RowAction from '../../components/table/RowAction';
+import ConfirmDeleteModal from '../../components/layout/ConfirmDeleteModal';
 interface User {
   id: string;
   email: string;
@@ -26,21 +27,17 @@ interface User {
   createdAt: string;
   updatedAt: string;
 }
-
 export default function UsersPage() {
   const navigate = useNavigate();
-
   const queryClient = useQueryClient();
   const [searchInput, setSearchInput] = useState('');
   const search = searchInput.trim();
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
-
   useEffect(() => {
     setPage(1);
   }, [search]);
-
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['users', page, limit, search],
     queryFn: async () => {
@@ -48,15 +45,12 @@ export default function UsersPage() {
       return res.data;
     },
   });
-
   const users: User[] = data?.data ?? [];
   const total = data?.total ?? 0;
   const adminCount = users.filter((u) => u.role === 'admin' || u.role === 'super_admin').length;
   const customerCount = users.length - adminCount;
-
   const fullName = (user: User) =>
     [user.firstName, user.lastName].filter(Boolean).join(' ') || 'بدون نام';
-
   const roleLabel: Record<string, string> = {
     customer: 'مشتری',
     admin: 'مدیر',
@@ -69,7 +63,6 @@ export default function UsersPage() {
     super_admin: 'bg-[rgb(var(--primary-rgb)/0.12)] text-primary',
     courier: 'bg-[rgb(var(--primary-rgb)/0.12)] text-primary',
   };
-
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await deleteUser(id);
@@ -83,7 +76,6 @@ export default function UsersPage() {
       toast.error(err.response?.data?.message || 'خطا در حذف کاربر');
     },
   });
-
   const { user } = useAppSelector((state: any) => state.auth);
   const permissions = user?.permissions || [];
   const isSuperAdmin = user?.role === 'super_admin';
@@ -91,7 +83,6 @@ export default function UsersPage() {
   const canUpdate = isSuperAdmin || permissions.includes(PERMISSIONS.USERS_UPDATE);
   const canDelete = isSuperAdmin || permissions.includes(PERMISSIONS.USERS_DELETE);
   const canCreate = isSuperAdmin || permissions.includes(PERMISSIONS.USERS_CREATE);
-
   const columns: Column<User>[] = useMemo(
     () => [
       {
@@ -152,16 +143,7 @@ export default function UsersPage() {
         width: '12%',
         align: 'center',
         render: (value: boolean) => (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-              value
-                ? 'bg-[rgba(16,185,129,0.12)] text-emerald-400'
-                : 'bg-surface-2 text-muted'
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${value ? 'bg-emerald-400' : 'bg-muted-soft'}`} />
-            {value ? 'فعال' : 'غیرفعال'}
-          </span>
+          <StatusPill active={value} />
         ),
       },
       {
@@ -187,16 +169,7 @@ export default function UsersPage() {
                 </Link>
               )}
               {canUpdate && (
-                <Link
-                  to={`/users/${row.id}/edit`}
-                  title="ویرایش"
-                  aria-label={`ویرایش ${fullName(row)}`}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-card-from to-card-to text-muted shadow-md shadow-black/10 dark:shadow-black/30 transition-all hover:text-primary active:scale-95"
-                >
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </Link>
+                <RowAction kind="edit" to={`/users/${row.id}/edit`} name={fullName(row)} />
               )}
               {canDelete && (
                 <button
@@ -218,29 +191,7 @@ export default function UsersPage() {
     ],
     [adminCount]
   );
-
-  if (error) {
-    return (
-      <div className="space-y-4">
-        <Breadcrumb />
-        <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-surface p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[rgba(239,68,68,0.10)] text-red-400">
-            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.6">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77-1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <p className="font-semibold text-fg">خطا در بارگذاری کاربران</p>
-            <p className="mt-1 text-sm text-muted">اتصال به سرور برقرار نشد. دوباره تلاش کنید.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            تلاش دوباره
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
+  if (error) return <QueryErrorState title="خطا در بارگذاری کاربران" onRetry={refetch} />;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -259,7 +210,6 @@ export default function UsersPage() {
       </>
     }
       />
-
       {/* Stats */}
       <StatGrid cols={3}>
         <StatCard
@@ -296,7 +246,6 @@ export default function UsersPage() {
           }
         />
       </StatGrid>
-
       {/* Table */}
       {!canView ? (
         <AccessDenied resource="کاربران" />
@@ -321,40 +270,20 @@ export default function UsersPage() {
           className={isFetching && !isLoading ? 'opacity-70 transition-opacity' : 'transition-opacity'}
         />
       )}
-
       {/* Delete confirmation */}
-      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="حذف کاربر" size="sm">
-        <div className="space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[rgba(239,68,68,0.10)] text-red-400">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77-1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <p className="text-sm leading-6 text-muted">
-              حساب{' '}
+      <ConfirmDeleteModal
+        open={!!deleteTarget}
+        title="حذف کاربر"
+        message={<>حساب{' '}
               <span className="font-semibold text-fg">
                 «{deleteTarget ? fullName(deleteTarget) : ''}»
               </span>{' '}
-              برای همیشه حذف می‌شود. این عمل قابل بازگشت نیست.
-            </p>
-          </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => setDeleteTarget(null)}>
-              انصراف
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              className="w-full sm:w-auto"
-              isLoading={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-            >
-              حذف کاربر
-            </Button>
-          </div>
-        </div>
-      </Modal>
+              برای همیشه حذف می‌شود. این عمل قابل بازگشت نیست.</>}
+        confirmLabel="حذف کاربر"
+        loading={deleteMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+      />
     </div>
   );
 }

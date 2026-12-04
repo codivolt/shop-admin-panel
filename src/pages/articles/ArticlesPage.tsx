@@ -2,18 +2,18 @@ import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getArticles, deleteArticle } from '../../features/articles/api';
 import Button from '../../components/button/Button';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import DataTable, { type Column } from '../../components/table/DataTable';
 import StatCard from '../../components/stats/StatCard';
 import StatGrid from '../../components/stats/StatGrid';
-import Breadcrumb from '../../components/layout/Breadcrumb';
 import PageHeader from '../../components/layout/PageHeader';
 import AccessDenied from '../../components/layout/AccessDenied';
 import ConfirmDeleteModal from '../../components/layout/ConfirmDeleteModal';
 import { useAppSelector } from '../../hooks/useRedux';
 import { PERMISSIONS } from '../../constants';
 import toast from 'react-hot-toast';
-
+import QueryErrorState from '../../components/layout/QueryErrorState';
+import RowAction from '../../components/table/RowAction';
 interface Article {
   id: string;
   title: string;
@@ -27,7 +27,6 @@ interface Article {
   createdAt: string;
   updatedAt: string;
 }
-
 export default function ArticlesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -36,11 +35,9 @@ export default function ArticlesPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [pendingDelete, setPendingDelete] = useState<Article | null>(null);
-
   useEffect(() => {
     setPage(1);
   }, [search]);
-
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['articles', page, limit, search],
     queryFn: async () => {
@@ -48,12 +45,10 @@ export default function ArticlesPage() {
       return res.data;
     },
   });
-
   const articles: Article[] = data?.data ?? [];
   const total = data?.total ?? 0;
   const publishedCount = articles.filter((a) => a.status === 'published').length;
   const draftCount = articles.length - publishedCount;
-
   const { user } = useAppSelector((state: any) => state.auth);
   const permissions = user?.permissions || [];
   const isSuperAdmin = user?.role === 'super_admin';
@@ -61,7 +56,6 @@ export default function ArticlesPage() {
   const canUpdate = isSuperAdmin || permissions.includes(PERMISSIONS.ARTICLES_UPDATE);
   const canCreate = isSuperAdmin || permissions.includes(PERMISSIONS.ARTICLES_CREATE);
   const canDelete = isSuperAdmin || permissions.includes(PERMISSIONS.ARTICLES_DELETE);
-
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await deleteArticle(id);
@@ -76,7 +70,6 @@ export default function ArticlesPage() {
       toast.error(err.response?.data?.message || 'خطا در حذف مقاله');
     },
   });
-
   const columns: Column<Article>[] = useMemo(
     () => [
       {
@@ -147,29 +140,14 @@ export default function ArticlesPage() {
         render: (_value, row) => (
           <div className="flex items-center justify-center gap-1.5">
             {canUpdate && (
-              <Link
-                to={`/articles/${row.id}/edit`}
-                title="ویرایش"
-                aria-label={`ویرایش ${row.title}`}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-card-from to-card-to text-muted shadow-md shadow-black/10 transition-all hover:text-primary active:scale-95"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </Link>
+              <RowAction kind="edit" to={`/articles/${row.id}/edit`} name={row.title} />
             )}
             {canDelete && (
-              <button
-                type="button"
-                title="حذف"
-                aria-label={`حذف ${row.title}`}
+              <RowAction
+                kind="delete"
                 onClick={() => setPendingDelete(row)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-card-from to-card-to text-muted shadow-md shadow-black/10 transition-all hover:text-[#f87171] active:scale-95"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
+                name={row.title}
+              />
             )}
           </div>
         ),
@@ -177,29 +155,7 @@ export default function ArticlesPage() {
     ],
     [canUpdate, canDelete],
   );
-
-  if (error) {
-    return (
-      <div className="space-y-4">
-        <Breadcrumb />
-        <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-surface p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[rgba(239,68,68,0.10)] text-red-400">
-            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.6">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77-1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <p className="font-semibold text-fg">خطا در بارگذاری مقالات</p>
-            <p className="mt-1 text-sm text-muted">اتصال به سرور برقرار نشد. دوباره تلاش کنید.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            تلاش دوباره
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
+  if (error) return <QueryErrorState title="خطا در بارگذاری مقالات" onRetry={refetch} />;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -218,7 +174,6 @@ export default function ArticlesPage() {
           </>
         }
       />
-
       <StatGrid cols={3}>
         <StatCard
           label="کل مقالات"
@@ -254,7 +209,6 @@ export default function ArticlesPage() {
           }
         />
       </StatGrid>
-
       {!canView ? (
         <AccessDenied resource="مقالات" />
       ) : (
@@ -278,7 +232,6 @@ export default function ArticlesPage() {
           className={isFetching && !isLoading ? 'opacity-70 transition-opacity' : 'transition-opacity'}
         />
       )}
-
       <ConfirmDeleteModal
         open={!!pendingDelete}
         title="حذف مقاله"

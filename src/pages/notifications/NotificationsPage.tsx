@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { getNotifications, markNotificationRead } from '../../features/notifications/api';
-import Breadcrumb from '../../components/layout/Breadcrumb';
 import PageHeader from '../../components/layout/PageHeader';
 import AccessDenied from '../../components/layout/AccessDenied';
 import Button from '../../components/button/Button';
@@ -11,7 +10,7 @@ import OrderDetailModal from '../../components/orders/OrderDetailModal';
 import { shortOrderId, type Order } from '../../components/orders/OrderMeta';
 import { useAppSelector } from '../../hooks/useRedux';
 import { PERMISSIONS } from '../../constants';
-
+import QueryErrorState from '../../components/layout/QueryErrorState';
 interface Notification {
   id: string;
   type?: string;
@@ -20,9 +19,7 @@ interface Notification {
   read: boolean;
   createdAt: string;
 }
-
 type FilterKey = 'all' | 'unread' | 'orders';
-
 const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   new_order: 'سفارش جدید',
   order_status: 'وضعیت سفارش',
@@ -30,11 +27,8 @@ const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   low_stock: 'کمبود موجودی',
   system: 'سیستم',
 };
-
 const typeLabel = (type?: string) => (type ? NOTIFICATION_TYPE_LABELS[type] ?? 'اعلان' : 'اعلان');
-
 const relativeFormatter = new Intl.RelativeTimeFormat('fa-IR', { numeric: 'auto' });
-
 function relativeTime(value: string) {
   const diffMs = new Date(value).getTime() - Date.now();
   const minutes = Math.round(diffMs / 60_000);
@@ -45,7 +39,6 @@ function relativeTime(value: string) {
   if (Math.abs(days) < 30) return relativeFormatter.format(days, 'day');
   return new Date(value).toLocaleDateString('fa-IR', { year: 'numeric', month: 'short', day: 'numeric' });
 }
-
 function fullDate(value: string) {
   return new Date(value).toLocaleString('fa-IR', {
     year: 'numeric',
@@ -55,7 +48,6 @@ function fullDate(value: string) {
     minute: '2-digit',
   });
 }
-
 function NotificationIcon({ type }: { type?: string }) {
   const isOrder = !!type?.includes('order');
   return (
@@ -83,13 +75,11 @@ function NotificationIcon({ type }: { type?: string }) {
     </span>
   );
 }
-
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FilterKey>('all');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['notifications'],
     queryFn: async () => {
@@ -97,27 +87,22 @@ export default function NotificationsPage() {
       return res.data;
     },
   });
-
   const notifications: Notification[] = useMemo(
     () => (Array.isArray(data) ? data : data?.data ?? []),
     [data]
   );
-
   const unreadCount = notifications.filter((n) => !n.read).length;
   const orderCount = notifications.filter((n) => !!n.orderId).length;
-
   const { user } = useAppSelector((state: any) => state.auth);
   const permissions = user?.permissions || [];
   const isSuperAdmin = user?.role === 'super_admin';
   const canViewNotification = isSuperAdmin || permissions.includes(PERMISSIONS.NOTIFICATIONS_VIEW);
   const canUpdateNotification = isSuperAdmin || permissions.includes(PERMISSIONS.NOTIFICATIONS_UPDATE);
-
   const filters = [
     { key: 'all' as const, label: 'همه', count: notifications.length },
     { key: 'unread' as const, label: 'خوانده‌نشده', count: unreadCount },
     { key: 'orders' as const, label: 'سفارش‌ها', count: orderCount },
   ];
-
   const visible = useMemo(
     () =>
       notifications.filter((n) =>
@@ -125,7 +110,6 @@ export default function NotificationsPage() {
       ),
     [notifications, filter]
   );
-
   const patchCachedNotifications = (updater: (list: Notification[]) => Notification[]) => {
     queryClient.setQueryData(['notifications'], (old: any) => {
       if (Array.isArray(old)) return updater(old);
@@ -133,12 +117,10 @@ export default function NotificationsPage() {
       return old;
     });
   };
-
   const invalidateNotifications = () => {
     queryClient.invalidateQueries({ queryKey: ['notifications'] });
     queryClient.invalidateQueries({ queryKey: ['notifications-unread'] });
   };
-
   const markRead = useMutation({
     mutationFn: async (id: string) => {
       await markNotificationRead(id);
@@ -160,7 +142,6 @@ export default function NotificationsPage() {
       invalidateNotifications();
     },
   });
-
   const markAllRead = useMutation({
     mutationFn: async () => {
       const ids = notifications.filter((n) => !n.read).map((n) => n.id);
@@ -186,41 +167,17 @@ export default function NotificationsPage() {
       invalidateNotifications();
     },
   });
-
   const openOrder = (notification: Notification) => {
     if (!notification.orderId) return;
     if (!notification.read) markRead.mutate(notification.id);
     setSelectedOrderId(notification.orderId);
     setSelectedOrder(null);
   };
-
   const handleOrderClose = () => {
     setSelectedOrderId(null);
     setSelectedOrder(null);
   };
-
-  if (error) {
-    return (
-      <div className="space-y-6 animate-fade-in">
-        <Breadcrumb />
-        <div className="card-elevated flex min-h-[360px] flex-col items-center justify-center gap-4 p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[rgba(239,68,68,0.10)] text-red-400">
-            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.6">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77-1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <p className="font-semibold text-fg">خطا در بارگذاری اعلان‌ها</p>
-            <p className="mt-1 text-sm text-muted">اتصال به سرور برقرار نشد. دوباره تلاش کنید.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            تلاش دوباره
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
+  if (error) return <QueryErrorState title="خطا در بارگذاری اعلان‌ها" onRetry={refetch} />;
   return (
     <>
       {!canViewNotification ? (
@@ -259,7 +216,6 @@ export default function NotificationsPage() {
           </>
         }
       />
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 animate-slide-up">
         <StatCard
           label="کل اعلان‌ها"
@@ -298,7 +254,6 @@ export default function NotificationsPage() {
           }
         />
       </div>
-
       <div className="inline-flex max-w-full flex-wrap items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-gradient-to-b from-card-from to-card-to p-1 shadow-lg shadow-black/10 dark:shadow-black/30 animate-slide-up" style={{ animationDelay: '50ms' }}>
         {filters.map((item) => {
           const active = filter === item.key;
@@ -325,7 +280,6 @@ export default function NotificationsPage() {
           );
         })}
       </div>
-
       {isLoading ? (
         <ul className="space-y-3 animate-slide-up" style={{ animationDelay: '100ms' }}>
           {Array.from({ length: 4 }).map((_, index) => (
@@ -397,10 +351,8 @@ export default function NotificationsPage() {
                 {!notification.read && (
                   <span className="absolute inset-y-4 right-0 w-[3px] rounded-full bg-primary" />
                 )}
-
                 <div className="flex items-start gap-3">
                   <NotificationIcon type={notification.type} />
-
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="chip bg-surface-2 text-[10px] text-fg-soft">
@@ -424,7 +376,6 @@ export default function NotificationsPage() {
                         {relativeTime(notification.createdAt)}
                       </span>
                     </div>
-
                     <p
                       className={`mt-2 text-sm leading-6 ${
                         notification.read ? 'text-fg-soft' : 'font-medium text-fg'
@@ -432,7 +383,6 @@ export default function NotificationsPage() {
                     >
                       {notification.message}
                     </p>
-
                     {clickable && (
                       <div className="mt-3 flex items-center gap-2">
                         <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface/60 px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors group-hover:border-primary/40">
@@ -444,7 +394,6 @@ export default function NotificationsPage() {
                       </div>
                     )}
                   </div>
-
                   <div className="flex shrink-0 items-center gap-1.5">
                     {!notification.read && canUpdateNotification && (
                       <button
@@ -481,7 +430,6 @@ export default function NotificationsPage() {
           })}
         </ul>
       )}
-
       <OrderDetailModal
         open={!!selectedOrderId}
         orderId={selectedOrderId}

@@ -9,7 +9,6 @@ import DataTable, { type Column } from '../../components/table/DataTable';
 import StatCard from '../../components/stats/StatCard';
 import StatGrid from '../../components/stats/StatGrid';
 import Modal from '../../components/layout/Modal';
-import Breadcrumb from '../../components/layout/Breadcrumb';
 import PageHeader from '../../components/layout/PageHeader';
 import { useAppSelector } from '../../hooks/useRedux';
 import { PERMISSIONS } from '../../constants';
@@ -18,6 +17,10 @@ import AmountInput from '../../components/input/AmountInput';
 import Select from '../../components/form/Select';
 import { useNavigate } from 'react-router-dom';
 
+import StatusPill from '../../components/table/StatusPill';
+import RowAction from '../../components/table/RowAction';
+import ConfirmDeleteModal from '../../components/layout/ConfirmDeleteModal';
+import NoAccessState from '../../components/layout/NoAccessState';
 interface Product {
   id: string;
   name: string;
@@ -295,16 +298,7 @@ export default function FeaturedProductsPage() {
         width: '10%',
         align: 'center',
         render: (value: boolean) => (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-              value
-                ? 'bg-[rgba(16,185,129,0.12)] text-emerald-400'
-                : 'bg-surface-2 text-muted'
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${value ? 'bg-emerald-400' : 'bg-muted-soft'}`} />
-            {value ? 'فعال' : 'غیرفعال'}
-          </span>
+          <StatusPill active={value} />
         ),
       },
       {
@@ -315,26 +309,10 @@ export default function FeaturedProductsPage() {
         render: (_value: unknown, row: Product) => (
           <div className="flex items-center justify-center gap-1.5">
             {canUpdate && (
-              <button
-                onClick={() => handleEdit(row)}
-                title="ویرایش"
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-card-from to-card-to text-muted shadow-md shadow-black/10 dark:shadow-black/30 transition-all hover:text-primary active:scale-95"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </button>
+              <RowAction kind="edit" onClick={() => handleEdit(row)} />
             )}
             {canDelete && (
-              <button
-                onClick={() => setDeleteTarget(row)}
-                title="حذف"
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-b from-card-from to-card-to text-muted shadow-md shadow-black/10 dark:shadow-black/30 transition-all hover:text-secondary active:scale-95"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
+              <RowAction kind="delete" onClick={() => setDeleteTarget(row)} />
             )}
           </div>
         ),
@@ -344,21 +322,7 @@ export default function FeaturedProductsPage() {
   );
 
   if (!canView) {
-    return (
-      <div className="space-y-4">
-        <Breadcrumb />
-        <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-surface p-8 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-2 text-muted">
-            <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M15 12a3 3 0 11-6 0" />
-            </svg>
-          </div>
-          <p className="text-lg font-semibold text-fg">عدم دسترسی به محصولات</p>
-          <p className="mt-1 text-sm text-muted-soft">شما دسترسی مشاهده این بخش را ندارید.</p>
-        </div>
-      </div>
-    );
+    return <NoAccessState title="عدم دسترسی به محصولات" description="شما دسترسی مشاهده این بخش را ندارید." />;
   }
 
   return (
@@ -576,38 +540,19 @@ export default function FeaturedProductsPage() {
       </Modal>
 
       {/* Delete confirmation */}
-      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="حذف محصول" size="sm">
-        <div className="space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[rgba(239,68,68,0.10)] text-red-400">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77-1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <p className="text-sm leading-6 text-muted">
-              محصول{' '}
+      <ConfirmDeleteModal
+        open={!!deleteTarget}
+        title="حذف محصول"
+        message={<>محصول{' '}
               <span className="font-semibold text-fg">
                 «{deleteTarget?.name}»
               </span>{' '}
-              برای همیشه حذف می‌شود. این عمل قابل بازگشت نیست.
-            </p>
-          </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => setDeleteTarget(null)}>
-              انصراف
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              className="w-full sm:w-auto"
-              isLoading={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-            >
-              حذف محصول
-            </Button>
-          </div>
-        </div>
-      </Modal>
+              برای همیشه حذف می‌شود. این عمل قابل بازگشت نیست.</>}
+        confirmLabel="حذف محصول"
+        loading={deleteMutation.isPending}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+      />
     </div>
   );
 }
