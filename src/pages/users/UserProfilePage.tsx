@@ -6,6 +6,7 @@ import Card from '../../components/layout/Card';
 import AddressMap from '../../components/AddressMap';
 import toast from 'react-hot-toast';
 
+import { useAppSelector } from '../../hooks/useRedux';
 import Breadcrumb from '../../components/layout/Breadcrumb';
 import { formatDate } from '../../lib/format';
 interface User {
@@ -15,7 +16,7 @@ interface User {
   lastName: string | null;
   phone: string | null;
   avatarUrl: string | null;
-  role: 'customer' | 'admin';
+  role: 'customer' | 'admin' | 'super_admin' | 'courier';
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -25,6 +26,8 @@ export default function UserProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id } = useParams<{ id: string }>();
+  const currentUser = useAppSelector((state: any) => state.auth.user);
+  const isSuperAdmin = currentUser?.role === 'super_admin';
 
   const { data: user, isLoading, error } = useQuery<User>({
     queryKey: ['user', id],
@@ -80,6 +83,9 @@ export default function UserProfilePage() {
     );
   }
 
+  const canManageTarget =
+    isSuperAdmin || user.role === 'customer' || user.role === 'courier';
+
   return (
     <div className="space-y-4">
       <Breadcrumb />
@@ -91,23 +97,27 @@ export default function UserProfilePage() {
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-end">
-          <Link to={`/users/${id}/edit`}>
-            <Button>ویرایش کاربر</Button>
-          </Link>
+          {canManageTarget && (
+            <Link to={`/users/${id}/edit`}>
+              <Button>ویرایش کاربر</Button>
+            </Link>
+          )}
           <Button variant="outline" onClick={() => navigate('/users')}>
             بازگشت به لیست
           </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              if (window.confirm('آیا از حذف این کاربر اطمینان دارید؟')) {
-                deleteMutation.mutate();
-              }
-            }}
-            disabled={deleteMutation.isPending}
-          >
-            حذف کاربر
-          </Button>
+          {canManageTarget && (
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (window.confirm('آیا از حذف این کاربر اطمینان دارید؟')) {
+                  deleteMutation.mutate();
+                }
+              }}
+              disabled={deleteMutation.isPending}
+            >
+              حذف کاربر
+            </Button>
+          )}
         </div>
       </div>
 

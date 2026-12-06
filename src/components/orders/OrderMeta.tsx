@@ -17,6 +17,17 @@ export interface OrderUser {
   phone?: string | null;
 }
 
+export type ReceiptStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ReceiptHistoryItem {
+  id: string;
+  receiptImageUrl: string | null;
+  status: ReceiptStatus;
+  rejectionReason: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
 export interface Order {
   id: string;
   userId: string;
@@ -32,11 +43,13 @@ export interface Order {
   paymentStatus: PaymentStatus;
   paymentMethod: string | null;
   receiptImageUrl: string | null;
+  receiptDeadline?: string | null;
   rejectionReason: string | null;
   totalAmount: number;
   createdAt: string;
   updatedAt: string;
   items?: OrderItem[];
+  receiptHistory?: ReceiptHistoryItem[];
 }
 
 type StatusConfig = { label: string; cls: string; dot: string };

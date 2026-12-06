@@ -153,6 +153,10 @@ export default function UsersPage() {
         align: 'center',
         render: (_value, row) => {
           const isLastAdmin = row.role === 'admin' && adminCount === 1;
+          const canManageTarget =
+            isSuperAdmin ||
+            row.role === 'customer' ||
+            row.role === 'courier';
           return (
             <div className="flex items-center justify-center gap-1.5">
               {canView && (
@@ -168,10 +172,10 @@ export default function UsersPage() {
                   </svg>
                 </Link>
               )}
-              {canUpdate && (
+              {canUpdate && canManageTarget && (
                 <RowAction kind="edit" to={`/users/${row.id}/edit`} name={fullName(row)} />
               )}
-              {canDelete && (
+              {canDelete && canManageTarget && (
                 <button
                   onClick={() => setDeleteTarget(row)}
                   disabled={isLastAdmin}

@@ -83,13 +83,11 @@ export default function FeaturedProductsPage() {
   const { data: products, isLoading } = useQuery({
     queryKey: ['products', page, limit, search, featuredFilter],
     queryFn: async () => {
-      const res = await getProducts({ 
-        params: { 
-          page, 
-          limit, 
-          search, 
-          isFeatured: featuredFilter === 'true' ? true : featuredFilter === 'false' ? false : undefined 
-        } 
+      const res = await getProducts({
+        page,
+        limit,
+        search,
+        isFeatured: featuredFilter === 'true' ? true : featuredFilter === 'false' ? false : undefined,
       });
       return (res.data ?? { data: [], total: 0, page: 1, limit: 10, totalPages: 1 }) as PaginatedResponse<Product>;
     },
@@ -137,7 +135,13 @@ export default function FeaturedProductsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<Product> }) => {
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: Omit<Partial<Product>, 'imageUrl'> & { imageUrl?: string | null };
+    }) => {
       const res = await updateProduct(id, data);
       return res.data;
     },
@@ -208,7 +212,11 @@ export default function FeaturedProductsPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editingProduct) {
-      updateMutation.mutate({ id: editingProduct.id, data: form });
+      const { imageUrl, ...rest } = form;
+      updateMutation.mutate({
+        id: editingProduct.id,
+        data: { ...rest, imageUrl: imageUrl?.trim() ? imageUrl : null },
+      });
     }
   };
 

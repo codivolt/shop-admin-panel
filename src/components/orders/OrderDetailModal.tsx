@@ -5,10 +5,10 @@ import { api } from '../../services/api';
 import Button from '../button/Button';
 import Modal from '../layout/Modal';
 import CustomSelect from '../form/CustomSelect';
-import { AuthenticatedImage } from '../ui/AuthenticatedImage';
 import { ImageViewer } from '../ui/ImageViewer';
 import AddressMap from '../AddressMap';
 import { getUserAddresses } from '../../features/users/api';
+import ReceiptReviewCard from './ReceiptReviewCard';
 import {
   formatCurrency,
   formatOrderDate,
@@ -18,6 +18,7 @@ import {
   type Order,
   type OrderStatus,
   type PaymentStatus,
+  type ReceiptHistoryItem,
 } from './OrderMeta';
 
 export type OrderDetailModalProps = {
@@ -39,9 +40,7 @@ export default function OrderDetailModal({
 }: OrderDetailModalProps) {
   const queryClient = useQueryClient();
   const [confirmingDelete, setConfirmingDelete] = useState(intent === 'delete');
-  const [showRejectionReason, setShowRejectionReason] = useState(false);
-  const [rejectionReasonText, setRejectionReasonText] = useState('');
-  const [imageViewerOpen, setImageViewerOpen] = useState(false);
+  const [viewerSrc, setViewerSrc] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) setConfirmingDelete(intent === 'delete');
@@ -73,6 +72,15 @@ export default function OrderDetailModal({
     (a: any) => a.id === order?.addressId,
   );
 
+  const { data: receiptHistory } = useQuery<ReceiptHistoryItem[]>({
+    queryKey: ['order-receipt-history', orderId],
+    queryFn: async () => {
+      const res = await api.get(`/orders/${orderId}/receipt-history`);
+      return res.data;
+    },
+    enabled: open && !!orderId,
+  });
+
   const statusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: OrderStatus }) => {
       await api.put(`/orders/${id}/status`, { status });
@@ -95,7 +103,21 @@ export default function OrderDetailModal({
     },
     onSuccess: ({ id, paymentStatus, rejectionReason }) => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.setQueryData<Order>(['order', id], (prev) => (prev ? { ...prev, paymentStatus, rejectionReason: rejectionReason ?? null } : prev));
+      queryClient.setQueryData<Order>(['order', id], (prev) =>
+        prev
+          ? {
+              ...prev,
+              paymentStatus,
+              rejectionReason: rejectionReason ?? null,
+              receiptDeadline:
+                paymentStatus === 'paid' ? null : prev.receiptDeadline,
+            }
+          : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: ['order', id] });
+      queryClient.invalidateQueries({
+        queryKey: ['order-receipt-history', id],
+      });
       toast.success(`وضعیت پرداخت به «${PAYMENT_STATUS[paymentStatus].label}» تغییر کرد`);
     },
     onError: (err: any) => {
@@ -215,6 +237,26 @@ export default function OrderDetailModal({
             </div>
           </div>
 
+          <ReceiptReviewCard
+            order={order}
+            history={receiptHistory ?? order.receiptHistory ?? []}
+            pending={paymentMutation.isPending}
+            onApprove={() =>
+              paymentMutation.mutate({
+                id: order.id,
+                paymentStatus: 'paid' as PaymentStatus,
+              })
+            }
+            onReject={(reason) =>
+              paymentMutation.mutate({
+                id: order.id,
+                paymentStatus: 'unpaid' as PaymentStatus,
+                rejectionReason: reason,
+              })
+            }
+            onViewReceipt={setViewerSrc}
+          />
+
           <div className="rounded-xl border border-border bg-surface-2 p-4">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">مشتری</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -301,112 +343,6 @@ export default function OrderDetailModal({
             </div>
           </div>
 
-          {order.paymentMethod && (
-            <div className="mt-4 rounded-xl border border-border bg-surface-2 p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <svg className="h-5 w-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="text-xs font-semibold text-muted uppercase tracking-wider">روش پرداخت</span>
-              </div>
-              <div className="text-sm text-fg">{order.paymentMethod}</div>
-            </div>
-          )}
-
-          {order.receiptImageUrl && (
-            <div className="mt-4 rounded-xl border border-border bg-surface-2 p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <svg className="h-5 w-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span className="text-xs font-semibold text-muted uppercase tracking-wider">فیش پرداخت</span>
-              </div>
-              <div className="flex items-center gap-2">
-                {order.receiptImageUrl && (
-                  <AuthenticatedImage
-                    src={order.receiptImageUrl}
-                    alt="فیش پرداخت"
-                    className="mt-2 max-w-xs max-h-40 rounded-lg border border-border object-cover"
-                    onView={() => setImageViewerOpen(true)}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-
-          {order.receiptImageUrl && order.paymentStatus !== "paid" && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <div className="flex items-start gap-3 mb-3">
-                <div className="flex shrink-0 items-center justify-center rounded-full bg-amber-100 p-2 text-amber-600">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-amber-800">تایید یا رد فیش پرداخت</h3>
-                  <p className="mt-1 text-sm text-amber-700">
-                    فیش بارگذاری شده است. وضعیت پرداخت را مشخص کنید.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-2 sm:gap-3">
-                <Button
-                  size="sm"
-                  disabled={isPending}
-                  onClick={() => paymentMutation.mutate({ id: order.id, paymentStatus: "paid" as PaymentStatus })}
-                >
-                  {paymentMutation.isPending ? "در حال تایید..." : "تایید فیش"}
-                </Button>
-                {showRejectionReason ? (
-                  <div className="flex flex-col sm:flex-row sm:items-end gap-2">
-                    <textarea
-                      value={rejectionReasonText}
-                      onChange={(e) => setRejectionReasonText(e.target.value)}
-                      placeholder="دلیل رد فیش را بنویسید..."
-                      className="flex-1 min-h-[80px] rounded-xl border border-border bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none"
-                    />
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setShowRejectionReason(false);
-                          setRejectionReasonText('');
-                        }}
-                      >
-                        انصراف
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        disabled={isPending || !rejectionReasonText.trim()}
-                        onClick={() =>
-                          paymentMutation.mutate({
-                            id: order.id,
-                            paymentStatus: "unpaid" as PaymentStatus,
-                            rejectionReason: rejectionReasonText.trim(),
-                          })
-                        }
-                      >
-                        {paymentMutation.isPending ? "در حال رد..." : "تایید رد"}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isPending}
-                    className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-900"
-                    onClick={() => setShowRejectionReason(true)}
-                  >
-                    رد فیش
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-muted">وضعیت سفارش</label>
@@ -451,9 +387,9 @@ export default function OrderDetailModal({
       ) : null}
     </Modal>
     <ImageViewer
-      open={imageViewerOpen}
-      onClose={() => setImageViewerOpen(false)}
-      src={order?.receiptImageUrl ?? null}
+      open={!!viewerSrc}
+      onClose={() => setViewerSrc(null)}
+      src={viewerSrc}
       title="فیش پرداخت"
     />
     </>

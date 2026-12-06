@@ -23,3 +23,9 @@ export function updateUser(id: string, data: any) {
 export function deleteUser(id: string) {
   return api.delete(`/users/${id}`);
 }
+
+export function uploadUserAvatar(form: FormData) {
+  return api.post('/users/upload-avatar', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+}

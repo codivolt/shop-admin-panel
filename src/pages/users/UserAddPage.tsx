@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { createUser } from '../../features/users/api';
+import { createUser, uploadUserAvatar } from '../../features/users/api';
 import Input from '../../components/input/Input';
 import Button from '../../components/button/Button';
 import Card from '../../components/layout/Card';
@@ -15,11 +15,10 @@ import { useAppSelector } from '../../hooks/useRedux';
 import Breadcrumb from '../../components/layout/Breadcrumb';
 const userSchema = z.object({
   email: z.string().email('ایمیل معتبر نیست'),
-  password: z.string().min(6, 'رمز عبور باید حداقل ۶ کاراکتر باشد').optional(),
+  password: z.string().min(6, 'رمز عبور باید حداقل ۶ کاراکتر باشد'),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
   phone: z.string().optional(),
-  avatarUrl: z.string().optional(),
   role: z.enum(['customer', 'admin', 'super_admin', 'courier']),
   isActive: z.boolean().optional(),
 });
@@ -41,7 +40,6 @@ export default function UserAddPage() {
       firstName: '',
       lastName: '',
       phone: '',
-      avatarUrl: '',
       role: 'customer',
       isActive: true,
     },
@@ -49,10 +47,11 @@ export default function UserAddPage() {
 
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const createUserMutation = useMutation({
-    mutationFn: async (data: UserFormData) => {
-      const res = await createUser(data);
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const res = await createUser(payload);
       return res.data;
     },
     onSuccess: () => {
@@ -66,11 +65,34 @@ export default function UserAddPage() {
   });
 
   const handleSubmitForm = async (data: UserFormData) => {
-    let avatarUrl = data.avatarUrl;
-    if (avatarFile) {
-      avatarUrl = await fileToDataUrl(avatarFile);
+    setSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        email: data.email.trim(),
+        password: data.password,
+        firstName: data.firstName?.trim() ?? '',
+        lastName: data.lastName?.trim() ?? '',
+        role: data.role,
+        isActive: data.isActive,
+      };
+      if (data.phone?.trim()) payload.phone = data.phone.trim();
+
+      if (avatarFile) {
+        const form = new FormData();
+        form.append('file', avatarFile);
+        try {
+          const res = await uploadUserAvatar(form);
+          payload.avatarUrl = res.data.avatarUrl;
+        } catch {
+          toast.error('خطا در آپلود عکس کاربر');
+          return;
+        }
+      }
+
+      createUserMutation.mutate(payload);
+    } finally {
+      setSaving(false);
     }
-    createUserMutation.mutate({ ...data, avatarUrl });
   };
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -93,14 +115,6 @@ export default function UserAddPage() {
     setAvatarFile(null);
     setAvatarPreview(null);
   };
-
-  const fileToDataUrl = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(new Error('خطا در خواندن فایل'));
-      reader.readAsDataURL(file);
-    });
 
   return (
     <div className="space-y-4">
@@ -171,9 +185,11 @@ export default function UserAddPage() {
                 methods={methods}
                 options={[
                   { value: 'customer', label: 'مشتری' },
-                  { value: 'admin', label: 'مدیر' },
                   ...(isSuperAdmin
-                    ? [{ value: 'super_admin', label: 'مدیر فوق العاده' }]
+                    ? [
+                        { value: 'admin', label: 'مدیر' },
+                        { value: 'super_admin', label: 'مدیر فوق العاده' },
+                      ]
                     : []),
                   { value: 'courier', label: 'پیک' },
                 ]}
@@ -245,13 +261,13 @@ export default function UserAddPage() {
               variant="outline"
               type="button"
               onClick={() => navigate('/users')}
-              disabled={createUserMutation.isPending}
+              disabled={saving || createUserMutation.isPending}
             >
               لغو
             </Button>
             <Button
               type="submit"
-              disabled={createUserMutation.isPending}
+              isLoading={saving || createUserMutation.isPending}
             >
               ذخیره کاربر
             </Button>

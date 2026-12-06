@@ -63,7 +63,12 @@ export default function DataTable<T>({
 }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState('');
   const [limitOpen, setLimitOpen] = useState(false);
+  const [jumpValue, setJumpValue] = useState('');
   const debouncedSearch = useDebouncedValue(searchTerm, 500);
+
+  useEffect(() => {
+    setJumpValue('');
+  }, [page]);
 
   useEffect(() => {
     onSearch?.(debouncedSearch);
@@ -110,6 +115,20 @@ export default function DataTable<T>({
 
   const rangeStart = total === 0 ? 0 : (page - 1) * limit + 1;
   const rangeEnd = Math.min(page * limit, total);
+
+  const handleJump = (e: React.FormEvent) => {
+    e.preventDefault();
+    const digit = (ch: string, digits: string) => String(digits.indexOf(ch));
+    const normalized = jumpValue
+      .replace(/[۰-۹]/g, (ch) => digit(ch, '۰۱۲۳۴۵۶۷۸۹'))
+      .replace(/[٠-٩]/g, (ch) => digit(ch, '٠١٢٣٤٥٦٧٨٩'))
+      .replace(/\D/g, '');
+    const target = parseInt(normalized, 10);
+    if (Number.isNaN(target)) return;
+    const clamped = Math.min(Math.max(target, 1), totalPages);
+    setJumpValue('');
+    if (clamped !== page) onPageChange?.(clamped);
+  };
 
   return (
     <div className={className}>
@@ -302,7 +321,7 @@ export default function DataTable<T>({
               <button
                 disabled={page === 1}
                 onClick={() => onPageChange?.(page - 1)}
-                className="flex h-9 items-center gap-1 rounded-xl border border-border px-3 text-xs font-medium text-fg-soft transition-all hover:border-primary hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:text-fg-soft"
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-border px-3 text-xs font-medium text-fg-soft transition-all hover:border-primary hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:text-fg-soft"
               >
                 <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -324,7 +343,7 @@ export default function DataTable<T>({
                     key={p}
                     onClick={() => onPageChange?.(p)}
                     aria-current={p === page ? 'page' : undefined}
-                    className={`hidden h-9 min-w-[36px] rounded-xl px-2 text-xs font-semibold transition-all sm:inline-flex ${
+                    className={`hidden h-9 min-w-[36px] items-center justify-center rounded-xl px-2 text-xs font-semibold transition-all sm:inline-flex ${
                       p === page
                         ? 'bg-gradient-to-b from-primary to-primary-600 text-fg shadow-lg shadow-[rgb(var(--primary-rgb)/0.35)]'
                         : 'border border-border text-muted hover:border-primary hover:text-fg'
@@ -338,7 +357,7 @@ export default function DataTable<T>({
               <button
                 disabled={page === totalPages}
                 onClick={() => onPageChange?.(page + 1)}
-                className="flex h-9 items-center gap-1 rounded-xl border border-border px-3 text-xs font-medium text-fg-soft transition-all hover:border-primary hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:text-fg-soft"
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-border px-3 text-xs font-medium text-fg-soft transition-all hover:border-primary hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:text-fg-soft"
               >
                 بعدی
                 <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
@@ -347,10 +366,40 @@ export default function DataTable<T>({
               </button>
             </div>
 
-            <div className="text-center text-xs font-medium text-muted sm:text-right">
-              نمایش <span className="text-fg-soft">{rangeStart.toLocaleString('fa-IR')}</span> تا{' '}
-              <span className="text-fg-soft">{rangeEnd.toLocaleString('fa-IR')}</span> از{' '}
-              <span className="text-fg-soft">{total.toLocaleString('fa-IR')}</span> مورد
+            <div className="flex flex-col items-center gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <form onSubmit={handleJump} className="flex items-center gap-1.5">
+                <span className="text-xs font-medium text-muted">برو به</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={jumpValue}
+                  onChange={(e) =>
+                    setJumpValue(
+                      e.target.value
+                        .replace(/[۰-۹]/g, (ch) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)))
+                        .replace(/[٠-٩]/g, (ch) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
+                        .replace(/\D/g, '')
+                        .slice(0, 7),
+                    )
+                  }
+                  placeholder="صفحه"
+                  aria-label="شماره صفحه"
+                  className="h-9 w-20 rounded-xl border border-border bg-surface px-2 text-center text-xs font-semibold text-fg outline-none transition-all focus:border-primary placeholder:text-muted-soft"
+                />
+                <button
+                  type="submit"
+                  disabled={!jumpValue}
+                  className="flex h-9 items-center justify-center rounded-xl border border-border px-3 text-xs font-semibold text-fg-soft transition-all hover:border-primary hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  برو
+                </button>
+              </form>
+
+              <div className="text-center text-xs font-medium text-muted sm:text-right">
+                نمایش <span className="text-fg-soft">{rangeStart.toLocaleString('fa-IR')}</span> تا{' '}
+                <span className="text-fg-soft">{rangeEnd.toLocaleString('fa-IR')}</span> از{' '}
+                <span className="text-fg-soft">{total.toLocaleString('fa-IR')}</span> مورد
+              </div>
             </div>
           </div>
         )}

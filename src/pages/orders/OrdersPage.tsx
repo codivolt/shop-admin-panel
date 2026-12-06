@@ -45,13 +45,11 @@ export default function OrdersPage() {
     queryKey: ['orders', page, limit, statusFilter, paymentFilter, debouncedSearch],
     queryFn: async () => {
       const res = await getAdminOrders({
-        params: {
-          page,
-          limit,
-          ...(statusFilter ? { status: statusFilter } : {}),
-          ...(paymentFilter ? { paymentStatus: paymentFilter } : {}),
-          ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
-        },
+        page,
+        limit,
+        ...(statusFilter ? { status: statusFilter } : {}),
+        ...(paymentFilter ? { paymentStatus: paymentFilter } : {}),
+        ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       });
       return res.data;
     },
@@ -60,6 +58,9 @@ export default function OrdersPage() {
   const total = data?.total ?? 0;
   const pendingCount = orders.filter((o) => o.status === 'pending').length;
   const paidCount = orders.filter((o) => o.paymentStatus === 'paid').length;
+  const receiptPendingCount = orders.filter(
+    (o) => o.receiptImageUrl && o.paymentStatus !== 'paid',
+  ).length;
   const { user } = useAppSelector((state: any) => state.auth);
   const permissions = user?.permissions || [];
   const isSuperAdmin = user?.role === 'super_admin';
@@ -145,7 +146,17 @@ export default function OrdersPage() {
         label: 'پرداخت',
         width: '14%',
         align: 'center',
-        render: (value: PaymentStatus) => <PaymentStatusBadge status={value} />,
+        render: (value: PaymentStatus, row) => (
+          <div className="flex flex-col items-center gap-1">
+            <PaymentStatusBadge status={value} />
+            {row.receiptImageUrl && value !== 'paid' ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[10px] font-semibold text-amber-500">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
+                فیش در انتظار
+              </span>
+            ) : null}
+          </div>
+        ),
       },
       {
         key: 'actions',
@@ -204,7 +215,7 @@ export default function OrdersPage() {
         }
       />
       {/* Stats */}
-      <StatGrid cols={3}>
+      <StatGrid cols={4}>
         <StatCard
           label="کل سفارش‌ها"
           value={total}
@@ -236,6 +247,17 @@ export default function OrdersPage() {
           icon={
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          }
+        />
+        <StatCard
+          label="فیش در انتظار بررسی"
+          value={receiptPendingCount}
+          color="accent"
+          hint="در صفحه جاری"
+          icon={
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           }
         />

@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { getUser, updateUser } from '../../features/users/api';
+import { getUser, updateUser, uploadUserAvatar } from '../../features/users/api';
 import Input from '../../components/input/Input';
 import Button from '../../components/button/Button';
 import Card from '../../components/layout/Card';
@@ -14,12 +14,16 @@ import toast from 'react-hot-toast';
 import { useAppSelector } from '../../hooks/useRedux';
 import Breadcrumb from '../../components/layout/Breadcrumb';
 const userSchema = z.object({
-  email: z.string().email('ایمیل معتبر نیست'),
-  password: z.string().min(6, 'رمز عبور باید حداقل ۶ کاراکتر باشد').optional(),
+  password: z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value || value.length >= 6,
+      'رمز عبور باید حداقل ۶ کاراکتر باشد',
+    ),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
   phone: z.string().optional(),
-  avatarUrl: z.string().optional(),
   role: z.enum(['customer', 'admin', 'super_admin', 'courier']),
   isActive: z.boolean().optional(),
 });
@@ -50,12 +54,10 @@ export default function UserEditPage() {
   const methods = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
     defaultValues: {
-      email: '',
       password: '',
       firstName: '',
       lastName: '',
       phone: '',
-      avatarUrl: '',
       role: 'customer',
       isActive: true,
     },
@@ -63,6 +65,10 @@ export default function UserEditPage() {
 
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarAction, setAvatarAction] = useState<'keep' | 'clear' | 'new'>(
+    'keep',
+  );
+  const [saving, setSaving] = useState(false);
 
   const { data: user, isLoading } = useQuery<User>({
     queryKey: ['user', id],
@@ -74,8 +80,8 @@ export default function UserEditPage() {
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async (data: UserFormData) => {
-      const res = await updateUser(id!, data);
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const res = await updateUser(id!, payload);
       return res.data;
     },
     onSuccess: () => {
@@ -90,11 +96,38 @@ export default function UserEditPage() {
   });
 
   const handleSubmitForm = async (data: UserFormData) => {
-    let avatarUrl = data.avatarUrl;
-    if (avatarFile) {
-      avatarUrl = await fileToDataUrl(avatarFile);
+    if (!user) return;
+    setSaving(true);
+    try {
+      const targetIsPrivileged =
+        user.role === 'admin' || user.role === 'super_admin';
+      const payload: Record<string, unknown> = {
+        firstName: data.firstName?.trim() ?? '',
+        lastName: data.lastName?.trim() ?? '',
+        isActive: data.isActive,
+      };
+      if (isSuperAdmin || !targetIsPrivileged) payload.role = data.role;
+      if (data.phone?.trim()) payload.phone = data.phone.trim();
+      if (data.password?.trim()) payload.password = data.password;
+
+      if (avatarAction === 'clear') {
+        payload.avatarUrl = null;
+      } else if (avatarAction === 'new' && avatarFile) {
+        const form = new FormData();
+        form.append('file', avatarFile);
+        try {
+          const res = await uploadUserAvatar(form);
+          payload.avatarUrl = res.data.avatarUrl;
+        } catch {
+          toast.error('خطا در آپلود عکس کاربر');
+          return;
+        }
+      }
+
+      updateUserMutation.mutate(payload);
+    } finally {
+      setSaving(false);
     }
-    updateUserMutation.mutate({ ...data, avatarUrl });
   };
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -110,36 +143,31 @@ export default function UserEditPage() {
     }
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
+    setAvatarAction('new');
   };
 
   const removeAvatar = () => {
-    if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+    if (avatarPreview?.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview);
+    }
     setAvatarFile(null);
     setAvatarPreview(null);
+    setAvatarAction(user?.avatarUrl ? 'clear' : 'keep');
   };
-
-  const fileToDataUrl = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(new Error('خطا در خواندن فایل'));
-      reader.readAsDataURL(file);
-    });
 
   useEffect(() => {
     if (user) {
       methods.reset({
-        email: user.email,
         password: '',
         firstName: user.firstName || '',
         lastName: user.lastName || '',
         phone: user.phone || '',
-        avatarUrl: user.avatarUrl || '',
         role: user.role,
         isActive: user.isActive,
       });
       setAvatarPreview(user.avatarUrl || null);
       setAvatarFile(null);
+      setAvatarAction('keep');
     }
   }, [user, methods.reset]);
 
@@ -154,6 +182,31 @@ export default function UserEditPage() {
   if (!user) {
     navigate('/users');
     return null;
+  }
+
+  const isSelf = user.id === currentUser?.id;
+  const canManageTarget =
+    isSuperAdmin ||
+    isSelf ||
+    user.role === 'customer' ||
+    user.role === 'courier';
+
+  if (!canManageTarget) {
+    return (
+      <div className="space-y-4">
+        <Breadcrumb />
+        <Card padding="md" radius="lg" border="neutral-200">
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <p className="text-sm font-semibold text-fg">
+              فقط مدیر فوق العاده می‌تواند حساب مدیران را ویرایش کند.
+            </p>
+            <Link to="/users">
+              <Button variant="outline">بازگشت به لیست کاربران</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
   }
 
   return (
@@ -177,14 +230,14 @@ export default function UserEditPage() {
         <form onSubmit={methods.handleSubmit(handleSubmitForm)} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <Input
-                name="email"
-                label="ایمیل *"
-                placeholder="ali@example.com"
-                type="email"
-                required
-                methods={methods}
-              />
+              <label className="block text-xs font-medium text-muted">ایمیل</label>
+              <div
+                className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-muted"
+                dir="ltr"
+              >
+                {user.email}
+              </div>
+              <p className="text-[10px] text-muted">ایمیل حساب قابل ویرایش نیست.</p>
             </div>
             <div className="space-y-2">
               <Input
@@ -224,9 +277,11 @@ export default function UserEditPage() {
                 methods={methods}
                 options={[
                   { value: 'customer', label: 'مشتری' },
-                  { value: 'admin', label: 'مدیر' },
                   ...(isSuperAdmin
-                    ? [{ value: 'super_admin', label: 'مدیر فوق العاده' }]
+                    ? [
+                        { value: 'admin', label: 'مدیر' },
+                        { value: 'super_admin', label: 'مدیر فوق العاده' },
+                      ]
                     : []),
                   { value: 'courier', label: 'پیک' },
                 ]}
@@ -299,13 +354,13 @@ export default function UserEditPage() {
               variant="outline"
               type="button"
               onClick={() => navigate('/users')}
-              disabled={updateUserMutation.isPending}
+              disabled={saving || updateUserMutation.isPending}
             >
               لغو
             </Button>
             <Button
               type="submit"
-              disabled={updateUserMutation.isPending}
+              isLoading={saving || updateUserMutation.isPending}
             >
               بروزرسانی کاربر
             </Button>

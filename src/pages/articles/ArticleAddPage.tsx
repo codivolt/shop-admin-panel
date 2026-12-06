@@ -115,7 +115,16 @@ export default function ArticleAddPage() {
       </div>
 
       <Card padding="md" radius="lg" border="neutral-200">
-        <form onSubmit={handleSubmit((data) => createArticleMutation.mutate(data))} className="space-y-6">
+        <form
+          onSubmit={handleSubmit((data) => {
+            const { coverImage, ...rest } = data;
+            createArticleMutation.mutate({
+              ...rest,
+              ...(coverImage?.trim() ? { coverImage } : {}),
+            });
+          })}
+          className="space-y-6"
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <Input

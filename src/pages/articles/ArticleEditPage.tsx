@@ -81,7 +81,7 @@ export default function ArticleEditPage() {
   });
 
   const updateArticleMutation = useMutation({
-    mutationFn: async (data: ArticleFormData) => {
+    mutationFn: async (data: Omit<ArticleFormData, 'coverImage'> & { coverImage?: string | null }) => {
       const res = await updateArticle(id!, data);
       return res.data;
     },
@@ -172,7 +172,15 @@ export default function ArticleEditPage() {
       </div>
 
       <Card padding="md" radius="lg" border="neutral-200">
-        <form onSubmit={handleSubmit((data) => updateArticleMutation.mutate(data))} className="space-y-6">
+        <form
+          onSubmit={handleSubmit((data) =>
+            updateArticleMutation.mutate({
+              ...data,
+              coverImage: data.coverImage?.trim() ? data.coverImage : null,
+            }),
+          )}
+          className="space-y-6"
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <Input name="title" label="عنوان مقاله *" required methods={{ register, formState: { errors } } as any} />
