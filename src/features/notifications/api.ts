@@ -8,6 +8,6 @@ export function markNotificationRead(id: string) {
   return api.put(`/notifications/${id}/read`);
 }
 
-export function markNotificationsRead(ids: string[]) {
-  return Promise.all(ids.map((id) => api.put(`/notifications/${id}/read`)));
+export function markAllNotificationsRead() {
+  return api.put('/notifications/read-all');
 }

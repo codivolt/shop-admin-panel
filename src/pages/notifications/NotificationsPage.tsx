@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { getNotifications, markNotificationRead } from '../../features/notifications/api';
+import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../../features/notifications/api';
 import PageHeader from '../../components/layout/PageHeader';
 import AccessDenied from '../../components/layout/AccessDenied';
 import Button from '../../components/button/Button';
@@ -144,9 +144,8 @@ export default function NotificationsPage() {
   });
   const markAllRead = useMutation({
     mutationFn: async () => {
-      const ids = notifications.filter((n) => !n.read).map((n) => n.id);
-      await Promise.all(ids.map((id) => markNotificationRead(id)));
-      return ids.length;
+      const res = await markAllNotificationsRead();
+      return (res.data?.updated as number | undefined) ?? 0;
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ['notifications'] });
