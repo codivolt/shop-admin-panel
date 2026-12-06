@@ -40,6 +40,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { path: '/users', label: 'کاربران', icon: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8z', permission: PERMISSIONS.USERS_VIEW },
       { path: '/referral', label: 'رفرال', icon: 'M13.82 13.82a1 1 0 011.415 0l3 3a1 1 0 01-1.414 1.415l-3-3a1 1 0 010-1.415zM2.39 12c0-4.418 2.52-8.104 6.002-9.67a4 4 0 012.496 1.19A7.972 7.972 0 0121.61 12c0 4.419-2.52 8.105-6.002 9.67a4 4 0 01-2.496-1.19 7.97 7.97 0 01-6.212 0z', permission: PERMISSIONS.USERS_VIEW },
+      { path: '/seo', label: 'سئوی صفحه‌ها', icon: 'M4 6h16M4 12h16M4 18h7' },
       { path: '/permissions', label: 'دسترسی‌ها', icon: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z' },
     ],
   },

@@ -33,6 +33,7 @@ import DeliveryPage from './pages/delivery/DeliveryPage';
 import PaymentAccountsPage from './pages/payment-accounts/PaymentAccountsPage';
 import NotFoundPage from './pages/NotFoundPage';
 import AuditLogsPage from './pages/audit/AuditLogsPage';
+import SeoPage from './pages/seo/SeoPage';
 import { PERMISSIONS } from './constants';
 import { Toaster } from 'react-hot-toast';
 
@@ -321,6 +322,7 @@ export default function App() {
                 }
               />
               <Route path="permissions" element={<PermissionsPage />} />
+              <Route path="seo" element={<SeoPage />} />
               <Route
                 path="audit-logs"
                 element={

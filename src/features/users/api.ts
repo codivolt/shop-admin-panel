@@ -8,6 +8,10 @@ export function getUser(id: string) {
   return api.get(`/users/${id}`);
 }
 
+export function getUserAddresses(id: string) {
+  return api.get(`/users/${id}/addresses`);
+}
+
 export function createUser(data: any) {
   return api.post('/users', data);
 }

@@ -7,6 +7,8 @@ import Modal from '../layout/Modal';
 import CustomSelect from '../form/CustomSelect';
 import { AuthenticatedImage } from '../ui/AuthenticatedImage';
 import { ImageViewer } from '../ui/ImageViewer';
+import AddressMap from '../AddressMap';
+import { getUserAddresses } from '../../features/users/api';
 import {
   formatCurrency,
   formatOrderDate,
@@ -57,6 +59,19 @@ export default function OrderDetailModal({
   });
 
   const order = fetchedOrder ?? (initialOrder && initialOrder.id === orderId ? initialOrder : null);
+
+  const { data: userAddresses } = useQuery<any[]>({
+    queryKey: ['order-user-addresses', order?.userId],
+    queryFn: async () => {
+      const res = await getUserAddresses(order!.userId);
+      return res.data;
+    },
+    enabled: open && !!order?.userId,
+  });
+
+  const orderAddress = (userAddresses ?? []).find(
+    (a: any) => a.id === order?.addressId,
+  );
 
   const statusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: OrderStatus }) => {
@@ -225,6 +240,42 @@ export default function OrderDetailModal({
               ) : null}
             </div>
           </div>
+
+          {orderAddress ? (
+            <div className="rounded-xl border border-border bg-surface-2 p-4">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+                آدرس تحویل (روی نقشه)
+              </h3>
+              <p className="text-sm text-fg leading-6">
+                {[orderAddress.province, orderAddress.city, orderAddress.addressLine]
+                  .filter(Boolean)
+                  .join(' - ')}
+              </p>
+              {orderAddress.postalCode ? (
+                <p className="mt-1 text-xs text-muted">کد پستی: {orderAddress.postalCode}</p>
+              ) : null}
+              {orderAddress.latitude != null && orderAddress.longitude != null ? (
+                <div className="mt-3">
+                  <AddressMap
+                    lat={Number(orderAddress.latitude)}
+                    lng={Number(orderAddress.longitude)}
+                  />
+                  <p className="mt-1 text-[11px] text-muted" dir="ltr">
+                    {Number(orderAddress.latitude).toFixed(5)},{' '}
+                    {Number(orderAddress.longitude).toFixed(5)}
+                  </p>
+                </div>
+              ) : orderAddress.addressLine ? (
+                <div className="mt-3">
+                  <AddressMap
+                    query={[orderAddress.province, orderAddress.city, orderAddress.addressLine]
+                      .filter(Boolean)
+                      .join(' ')}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <div>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">اقلام سفارش</h3>
