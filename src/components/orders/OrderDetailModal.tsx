@@ -14,6 +14,7 @@ import {
   formatOrderDate,
   ORDER_STATUS,
   PAYMENT_STATUS,
+  POS_PAYMENT_METHODS,
   shortOrderId,
   type Order,
   type OrderStatus,
@@ -62,7 +63,8 @@ export default function OrderDetailModal({
   const { data: userAddresses } = useQuery<any[]>({
     queryKey: ['order-user-addresses', order?.userId],
     queryFn: async () => {
-      const res = await getUserAddresses(order!.userId);
+      if (!order?.userId) return [];
+      const res = await getUserAddresses(order.userId);
       return res.data;
     },
     enabled: open && !!order?.userId,
@@ -145,8 +147,13 @@ export default function OrderDetailModal({
 
   const targetId = order?.id ?? orderId;
   const isPending = statusMutation.isPending || paymentMutation.isPending;
+  const isPos = order?.channel === 'pos';
 
-  const title = confirmingDelete ? 'حذف سفارش' : 'جزئیات سفارش';
+  const title = confirmingDelete
+    ? 'حذف سفارش'
+    : isPos
+      ? 'جزئیات فروش حضوری'
+      : 'جزئیات سفارش';
 
   return (
     <>
@@ -230,6 +237,12 @@ export default function OrderDetailModal({
                   کد: {order.orderCode}
                 </div>
               ) : null}
+              {isPos ? (
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[rgb(var(--secondary-rgb)/0.12)] px-2 py-0.5 text-[10px] font-semibold text-secondary">
+                  <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
+                  فروش حضوری
+                </span>
+              ) : null}
             </div>
             <div className="text-left">
               <div className="text-[11px] text-muted">تاریخ ثبت</div>
@@ -237,25 +250,27 @@ export default function OrderDetailModal({
             </div>
           </div>
 
-          <ReceiptReviewCard
-            order={order}
-            history={receiptHistory ?? order.receiptHistory ?? []}
-            pending={paymentMutation.isPending}
-            onApprove={() =>
-              paymentMutation.mutate({
-                id: order.id,
-                paymentStatus: 'paid' as PaymentStatus,
-              })
-            }
-            onReject={(reason) =>
-              paymentMutation.mutate({
-                id: order.id,
-                paymentStatus: 'unpaid' as PaymentStatus,
-                rejectionReason: reason,
-              })
-            }
-            onViewReceipt={setViewerSrc}
-          />
+          {!isPos ? (
+            <ReceiptReviewCard
+              order={order}
+              history={receiptHistory ?? order.receiptHistory ?? []}
+              pending={paymentMutation.isPending}
+              onApprove={() =>
+                paymentMutation.mutate({
+                  id: order.id,
+                  paymentStatus: 'paid' as PaymentStatus,
+                })
+              }
+              onReject={(reason) =>
+                paymentMutation.mutate({
+                  id: order.id,
+                  paymentStatus: 'unpaid' as PaymentStatus,
+                  rejectionReason: reason,
+                })
+              }
+              onViewReceipt={setViewerSrc}
+            />
+          ) : null}
 
           <div className="rounded-xl border border-border bg-surface-2 p-4">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">مشتری</h3>
@@ -274,16 +289,32 @@ export default function OrderDetailModal({
                   {order.customerPhone || order.user?.phone || '—'}
                 </div>
               </div>
+              {order.store?.name ? (
+                <div>
+                  <div className="text-[11px] text-muted">مغازه</div>
+                  <div className="text-sm font-medium text-fg">{order.store.name}</div>
+                </div>
+              ) : null}
               {order.customerAddress ? (
                 <div className="sm:col-span-2">
                   <div className="text-[11px] text-muted">آدرس</div>
                   <div className="text-sm text-fg leading-6">{order.customerAddress}</div>
                 </div>
               ) : null}
+              {isPos ? (
+                <div>
+                  <div className="text-[11px] text-muted">روش پرداخت</div>
+                  <div className="text-sm font-medium text-fg">
+                    {POS_PAYMENT_METHODS[order.paymentMethod ?? ''] ??
+                      order.paymentMethod ??
+                      '—'}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 
-          {orderAddress ? (
+          {!isPos && orderAddress ? (
             <div className="rounded-xl border border-border bg-surface-2 p-4">
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
                 آدرس تحویل (روی نقشه)
@@ -343,42 +374,52 @@ export default function OrderDetailModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted">وضعیت سفارش</label>
-              <CustomSelect
-                options={(Object.keys(ORDER_STATUS) as OrderStatus[]).map((key) => ({
-                  value: key,
-                  label: ORDER_STATUS[key].label,
-                }))}
-                value={order.status}
-                disabled={isPending}
-                onChange={(value) => statusMutation.mutate({ id: order.id, status: value as OrderStatus })}
-              />
+          {isPos ? (
+            <div className="rounded-xl border border-[rgb(var(--secondary-rgb)/0.25)] bg-[rgb(var(--secondary-rgb)/0.08)] px-4 py-3 text-xs leading-6 text-muted">
+              این سفارش از نوع فروش حضوری است و به‌صورت پرداخت‌شده و تحویل‌شده ثبت شده است.
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted">وضعیت پرداخت</label>
-              <CustomSelect
-                options={(Object.keys(PAYMENT_STATUS) as PaymentStatus[]).map((key) => ({
-                  value: key,
-                  label: PAYMENT_STATUS[key].label,
-                }))}
-                value={order.paymentStatus}
-                disabled={isPending}
-                onChange={(value) => paymentMutation.mutate({ id: order.id, paymentStatus: value as PaymentStatus })}
-              />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted">وضعیت سفارش</label>
+                <CustomSelect
+                  options={(Object.keys(ORDER_STATUS) as OrderStatus[]).map((key) => ({
+                    value: key,
+                    label: ORDER_STATUS[key].label,
+                  }))}
+                  value={order.status}
+                  disabled={isPending}
+                  onChange={(value) => statusMutation.mutate({ id: order.id, status: value as OrderStatus })}
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted">وضعیت پرداخت</label>
+                <CustomSelect
+                  options={(Object.keys(PAYMENT_STATUS) as PaymentStatus[]).map((key) => ({
+                    value: key,
+                    label: PAYMENT_STATUS[key].label,
+                  }))}
+                  value={order.paymentStatus}
+                  disabled={isPending}
+                  onChange={(value) => paymentMutation.mutate({ id: order.id, paymentStatus: value as PaymentStatus })}
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full text-[#f87171] hover:text-[#f87171] sm:w-auto"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              حذف سفارش
-            </Button>
+            {!isPos ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full text-[#f87171] hover:text-[#f87171] sm:w-auto"
+                onClick={() => setConfirmingDelete(true)}
+              >
+                حذف سفارش
+              </Button>
+            ) : (
+              <span />
+            )}
             <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={onClose}>
               بستن
             </Button>

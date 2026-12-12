@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from '../../hooks/useRedux';
 import { logout } from '../../store/authSlice';
 import { findPageMeta } from '../../lib/page-meta';
 import { api } from '../../services/api';
+import { useStore } from '../../context/StoreContext';
 import ThemeToggle from '../ThemeToggle';
 import HeaderSearch from './HeaderSearch';
 
@@ -29,6 +30,7 @@ export default function Header({ onOpenSidebar }: HeaderProps) {
   });
 
   const meta = findPageMeta(location.pathname);
+  const { selectedStore } = useStore();
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'کاربر سیستم';
   const roleLabel = user?.role === 'admin' ? 'مدیر سیستم' : 'کاربر سیستم';
 
@@ -89,6 +91,20 @@ export default function Header({ onOpenSidebar }: HeaderProps) {
         </div>
 
         <HeaderSearch />
+
+        {/* Store */}
+        <button
+          onClick={() => navigate('/stores')}
+          className="relative overflow-hidden rounded-xl bg-gradient-to-b from-card-from to-card-to shadow-md shadow-black/10 dark:shadow-black/30 transition-all hover:shadow-lg active:scale-95 flex h-10 shrink-0 items-center gap-2 px-3 text-sm font-semibold text-fg-soft hover:text-fg md:h-11 md:px-4"
+          title="مغازه فعال"
+        >
+          <svg className="relative z-10 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+          </svg>
+          <span className="relative z-10 hidden sm:inline truncate max-w-[8rem]">
+            {selectedStore?.name ?? 'مغازه'}
+          </span>
+        </button>
 
         {/* Date */}
         <div className="header-date hidden xl:flex">

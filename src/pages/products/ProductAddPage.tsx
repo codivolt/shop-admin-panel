@@ -7,6 +7,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { createProduct, createProductAttributeValue, updateProduct, uploadProductImage, uploadProductImageToGallery } from '../../features/products/api';
 import { getCategories, getCategoryAttributes } from '../../features/categories/api';
 import { getBrands } from '../../features/brands/api';
+import { getWarehouses, type Warehouse } from '../../features/warehouses/api';
 import Input from '../../components/input/Input';
 import AmountInput from '../../components/input/AmountInput';
 import Button from '../../components/button/Button';
@@ -49,6 +50,7 @@ export default function ProductAddPage() {
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [selectedBrandId, setSelectedBrandId] = useState<string>('');
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
   const [attributes, setAttributes] = useState<CategoryAttribute[]>([]);
   const [attributeValues, setAttributeValues] = useState<Record<string, string>>({});
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -112,6 +114,14 @@ export default function ProductAddPage() {
     },
   });
 
+  const { data: warehouses } = useQuery<Warehouse[]>({
+    queryKey: ['productWarehouses'],
+    queryFn: async () => {
+      const res = await getWarehouses({ limit: 100 });
+      return res.data.data;
+    },
+  });
+
   useEffect(() => {
     if (selectedCategoryId) {
       getCategoryAttributes(selectedCategoryId)
@@ -135,7 +145,10 @@ export default function ProductAddPage() {
 
   const createProductMutation = useMutation({
     mutationFn: async (data: ProductFormData) => {
-      const res = await createProduct(data);
+      const res = await createProduct({
+        ...data,
+        warehouseId: selectedWarehouseId || undefined,
+      });
       return res.data;
     },
     onSuccess: async (newProduct) => {
@@ -462,6 +475,28 @@ export default function ProductAddPage() {
               label="برند"
               error={errors.brandId?.message}
             />
+          </div>
+
+          {/* Warehouse Selection */}
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-fg-soft">
+              انبار (اختیاری)
+            </label>
+            <CustomSelect
+              options={[
+                { value: '', label: 'بدون انبار' },
+                ...(warehouses?.map((warehouse) => ({
+                  value: warehouse.id,
+                  label: warehouse.name,
+                })) ?? []),
+              ]}
+              value={selectedWarehouseId}
+              onChange={(val) => setSelectedWarehouseId(val as string)}
+              label="انبار"
+            />
+            <p className="text-xs text-muted">
+              اگر انبار انتخاب شود، محصول با موجودی فعلی به آن انبار اضافه می‌شود.
+            </p>
           </div>
 
           {/* Dynamic Attributes */}

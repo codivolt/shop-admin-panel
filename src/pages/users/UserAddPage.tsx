@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { createUser, uploadUserAvatar } from '../../features/users/api';
+import { getStores } from '../../features/stores/api';
 import Input from '../../components/input/Input';
 import Button from '../../components/button/Button';
 import Card from '../../components/layout/Card';
@@ -31,6 +32,14 @@ export default function UserAddPage() {
 
   const { user } = useAppSelector((state: any) => state.auth);
   const isSuperAdmin = user?.role === 'super_admin';
+
+  const { data: storesData } = useQuery({
+    queryKey: ['stores'],
+    queryFn: async () => (await getStores()).data,
+    enabled: isSuperAdmin,
+  });
+  const stores = storesData ?? [];
+  const [storeId, setStoreId] = useState<string>('');
 
   const methods = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
@@ -76,6 +85,7 @@ export default function UserAddPage() {
         isActive: data.isActive,
       };
       if (data.phone?.trim()) payload.phone = data.phone.trim();
+      if (isSuperAdmin && storeId) payload.storeId = storeId;
 
       if (avatarFile) {
         const form = new FormData();
@@ -197,6 +207,23 @@ export default function UserAddPage() {
                 required
               />
             </div>
+            {isSuperAdmin && (
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-muted">مغازه</label>
+                <select
+                  value={storeId}
+                  onChange={(e) => setStoreId(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-fg outline-none transition-all focus:border-primary"
+                >
+                  <option value="">مغازه فعلی (پیش‌فرض)</option>
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="space-y-2">
               <label className="block text-xs font-medium text-muted">عکس آواتار</label>
               <div

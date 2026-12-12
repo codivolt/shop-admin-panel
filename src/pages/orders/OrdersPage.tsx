@@ -84,6 +84,12 @@ export default function OrdersPage() {
                 #{shortOrderId(row.id)}
               </div>
               <div className="text-[11px] text-muted">{formatOrderDate(row.createdAt)}</div>
+              {row.channel === 'pos' ? (
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[rgb(var(--secondary-rgb)/0.12)] px-2 py-0.5 text-[10px] font-semibold text-secondary">
+                  <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
+                  حضوری
+                </span>
+              ) : null}
             </div>
           </div>
         ),
@@ -110,6 +116,16 @@ export default function OrdersPage() {
             </div>
           );
         },
+      },
+      {
+        key: 'store',
+        label: 'مغازه',
+        width: '12%',
+        render: (_value, row) => (
+          <span className="truncate text-[11px] text-muted-soft">
+            {row.store?.name ?? '—'}
+          </span>
+        ),
       },
       {
         key: 'items',
@@ -178,7 +194,7 @@ export default function OrdersPage() {
                 </svg>
               </button>
             )}
-            {canDeleteOrder && (
+            {canDeleteOrder && row.channel !== 'pos' && (
               <button
                 onClick={() => setOrderModal({ order: row, intent: 'delete' })}
                 title="حذف سفارش"

@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import CustomSelect from '../form/CustomSelect';
 
 export type Column<T> = {
   key: string;
@@ -62,7 +63,6 @@ export default function DataTable<T>({
   className,
 }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [limitOpen, setLimitOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState('');
   const debouncedSearch = useDebouncedValue(searchTerm, 500);
 
@@ -74,16 +74,6 @@ export default function DataTable<T>({
     onSearch?.(debouncedSearch);
   }, [debouncedSearch, onSearch]);
 
-  useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (limitOpen && !target?.closest('[data-limit-dropdown]')) {
-        setLimitOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [limitOpen]);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -177,42 +167,15 @@ export default function DataTable<T>({
               {total.toLocaleString('fa-IR')} مورد
             </span>
             {onLimitChange && (
-              <div className="relative" data-limit-dropdown onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={() => setLimitOpen(!limitOpen)}
-                  className="flex items-center gap-2 rounded-xl border border-border bg-gradient-to-b from-card-from to-card-to shadow-sm shadow-black/5 dark:shadow-black/10 px-3 py-2 text-sm text-fg transition-all hover:shadow-md hover:shadow-black/15 dark:hover:shadow-black/40 focus:outline-none focus:border-primary"
-                >
-                  <span>{limit.toLocaleString('fa-IR')} مورد</span>
-                  <svg className={`h-3.5 w-3.5 text-muted transition-transform duration-200 ${limitOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {limitOpen && (
-                  <div className="absolute z-50 top-full left-0 min-w-[160px] max-w-[200px] rounded-xl border border-border bg-surface shadow-lg shadow-black/20 dark:shadow-black/50 overflow-hidden animate-pop-in">
-                    {[10, 25, 50, 100].map((l) => (
-                      <button
-                        key={l}
-                        onClick={() => {
-                          onLimitChange(l);
-                          setLimitOpen(false);
-                        }}
-                        className={`w-full flex items-center gap-2 px-3 py-2.5 text-sm transition-colors ${
-                          l === limit
-                            ? 'bg-gradient-to-b from-primary/[0.10] to-primary/[0.04] text-primary'
-                            : 'text-fg-soft hover:bg-surface-2 hover:text-fg'
-                        }`}
-                      >
-                        <span>{l.toLocaleString('fa-IR')} مورد در صفحه</span>
-                        {l === limit && (
-                          <svg className="ml-auto h-3.5 w-3.5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <CustomSelect
+                options={[10, 25, 50, 100].map((l) => ({
+                  value: l,
+                  label: `${l.toLocaleString('fa-IR')} مورد در صفحه`,
+                }))}
+                value={limit}
+                onChange={(v) => onLimitChange(Number(v))}
+                className="min-w-[160px] max-w-[200px]"
+              />
             )}
           </div>
         </div>

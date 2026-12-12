@@ -7,6 +7,8 @@ export interface User {
   lastName: string;
   role: string;
   permissions: string[];
+  storeId?: string | null;
+  store?: { id: string; name: string } | null;
 }
 
 interface AuthState {
@@ -43,6 +45,7 @@ const authSlice = createSlice({
       state.isAuthenticated = true;
       localStorage.setItem('token', action.payload.token);
       localStorage.setItem('user', JSON.stringify(state.user));
+      localStorage.removeItem('rollchi_admin_store_id');
     },
     logout: (state) => {
       state.token = null;
@@ -50,6 +53,7 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      localStorage.removeItem('rollchi_admin_store_id');
     },
   },
 });

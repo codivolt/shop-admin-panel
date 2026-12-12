@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { getUser, updateUser, uploadUserAvatar } from '../../features/users/api';
+import { getStores } from '../../features/stores/api';
 import Input from '../../components/input/Input';
 import Button from '../../components/button/Button';
 import Card from '../../components/layout/Card';
@@ -39,6 +40,8 @@ interface User {
   avatarUrl: string | null;
   role: 'customer' | 'admin' | 'super_admin' | 'courier';
   isActive: boolean;
+  storeId?: string | null;
+  store?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,6 +53,14 @@ export default function UserEditPage() {
 
   const { user: currentUser } = useAppSelector((state: any) => state.auth);
   const isSuperAdmin = currentUser?.role === 'super_admin';
+
+  const { data: storesData } = useQuery({
+    queryKey: ['stores'],
+    queryFn: async () => (await getStores()).data,
+    enabled: isSuperAdmin,
+  });
+  const stores = storesData ?? [];
+  const [storeId, setStoreId] = useState<string>('');
 
   const methods = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
@@ -108,6 +119,7 @@ export default function UserEditPage() {
       };
       if (isSuperAdmin || !targetIsPrivileged) payload.role = data.role;
       if (data.phone?.trim()) payload.phone = data.phone.trim();
+      if (isSuperAdmin) payload.storeId = storeId || null;
       if (data.password?.trim()) payload.password = data.password;
 
       if (avatarAction === 'clear') {
@@ -165,6 +177,7 @@ export default function UserEditPage() {
         role: user.role,
         isActive: user.isActive,
       });
+      setStoreId(user.storeId ?? '');
       setAvatarPreview(user.avatarUrl || null);
       setAvatarFile(null);
       setAvatarAction('keep');
@@ -290,6 +303,31 @@ export default function UserEditPage() {
                 required
               />
             </div>
+            {isSuperAdmin && (
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-muted">مغازه</label>
+                <select
+                  value={storeId}
+                  onChange={(e) => setStoreId(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-fg outline-none transition-all focus:border-primary"
+                >
+                  <option value="">بدون مغازه (مدیر کل)</option>
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {!isSuperAdmin && user?.store && (
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-muted">مغازه</label>
+                <div className="rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-muted">
+                  {user.store.name}
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               <label className="block text-xs font-medium text-muted">عکس آواتار</label>
               <div

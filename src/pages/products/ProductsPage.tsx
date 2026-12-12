@@ -16,6 +16,7 @@ import QueryErrorState from '../../components/layout/QueryErrorState';
 import StatusPill from '../../components/table/StatusPill';
 import RowAction from '../../components/table/RowAction';
 import ConfirmDeleteModal from '../../components/layout/ConfirmDeleteModal';
+import BulkPriceModal from './BulkPriceModal';
 interface Product {
   id: string;
   name: string;
@@ -51,6 +52,7 @@ export default function ProductsPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [bulkPriceOpen, setBulkPriceOpen] = useState(false);
   useEffect(() => {
     setPage(1);
   }, [search]);
@@ -160,6 +162,19 @@ export default function ProductsPage() {
         description="کاتالوگ محصولات فروشگاه را مدیریت کنید؛ قیمت، موجودی و وضعیت نمایش هر محصول."
         actions={
       <>
+        {canUpdate && (
+          <Button
+            variant="outline"
+            size="md"
+            className="w-full md:w-auto"
+            onClick={() => setBulkPriceOpen(true)}
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            ویرایش دسته‌جمعی
+          </Button>
+        )}
         {canCreate && (
           <Button variant="primary" size="md" className="w-full md:w-auto" onClick={() => navigate('/products/add')}>
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -242,6 +257,8 @@ export default function ProductsPage() {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
       />
+      {/* Bulk price update */}
+      <BulkPriceModal open={bulkPriceOpen} onClose={() => setBulkPriceOpen(false)} />
     </div>
   );
 }

@@ -174,7 +174,7 @@ export default function CategoriesWizardPage() {
       const payload = { ...data };
       if (categoryImagePreview) {
         // Extract the relative URL from the absolute preview URL
-        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+        const apiUrl = import.meta.env.VITE_API_URL || '/api';
         if (categoryImagePreview.startsWith(apiUrl)) {
           payload.imageUrl = categoryImagePreview.replace(apiUrl, '');
         } else {

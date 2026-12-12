@@ -22,6 +22,10 @@ function autoTrail(pathname: string): BreadcrumbItem[] {
   if (/^\/categories\/[^/]+\/edit$/.test(pathname)) return [{ label: 'دسته‌بندی‌ها', to: '/categories' }, { label: 'ویرایش دسته‌بندی' }];
   if (pathname.startsWith('/categories')) return [{ label: 'دسته‌بندی‌ها' }];
 
+  if (pathname === '/warehouses') return [{ label: 'انبارها' }];
+  if (pathname.startsWith('/stores')) return [{ label: 'مغازه‌ها' }];
+  if (/^\/warehouses\/[^/]+$/.test(pathname)) return [{ label: 'انبارها', to: '/warehouses' }, { label: 'جزئیات انبار' }];
+
   if (pathname.startsWith('/category-attributes')) return [{ label: 'ویژگی‌ها' }];
 
   if (pathname === '/brands/add') return [{ label: 'برندها', to: '/brands' }, { label: 'افزودن برند' }];
@@ -32,6 +36,8 @@ function autoTrail(pathname: string): BreadcrumbItem[] {
   if (/^\/users\/[^/]+\/edit$/.test(pathname)) return [{ label: 'کاربران', to: '/users' }, { label: 'ویرایش کاربر' }];
   if (/^\/users\/[^/]+$/.test(pathname)) return [{ label: 'کاربران', to: '/users' }, { label: 'پروفایل کاربر' }];
   if (pathname.startsWith('/users')) return [{ label: 'کاربران' }];
+
+  if (pathname.startsWith('/pos')) return [{ label: 'فروش حضوری' }];
 
   if (pathname.startsWith('/orders')) return [{ label: 'سفارشات' }];
 

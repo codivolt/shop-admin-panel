@@ -24,6 +24,7 @@ interface User {
   avatarUrl: string | null;
   role: 'customer' | 'admin' | 'super_admin' | 'courier';
   isActive: boolean;
+  store?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -119,6 +120,16 @@ export default function UsersPage() {
         render: (value: string | null) => (
           <span className="font-mono text-[11px] text-muted" dir="ltr">
             {value || '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'store',
+        label: 'مغازه',
+        width: '14%',
+        render: (_value, row) => (
+          <span className="truncate text-[11px] text-muted-soft">
+            {row.store?.name ?? '—'}
           </span>
         ),
       },

@@ -1,4 +1,5 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import type { UseFormReturn } from 'react-hook-form';
 
 export type CustomSelectOption = {
@@ -36,9 +37,17 @@ export default function CustomSelect({
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [dropdownStyle, setDropdownStyle] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+    maxHeight: number;
+  } | null>(null);
   const selectRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const watchedValue = methods && name ? methods.watch(name as string) : undefined;
   const formValue = watchedValue !== undefined ? watchedValue : (methods ? methods.getValues(name as string) : undefined);
@@ -65,14 +74,55 @@ export default function CustomSelect({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (selectRef.current && !selectRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-        setHighlightedIndex(-1);
+      const target = event.target as Node;
+      if (
+        selectRef.current?.contains(target) ||
+        dropdownRef.current?.contains(target)
+      ) {
+        return;
       }
+      setIsOpen(false);
+      setHighlightedIndex(-1);
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const updateDropdownPosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const availableSpace = (openUp ? spaceAbove : spaceBelow) - 16;
+    const maxHeight = Math.max(120, Math.min(240, availableSpace));
+
+    setDropdownStyle({
+      left: rect.left,
+      width: rect.width,
+      ...(openUp
+        ? { bottom: window.innerHeight - rect.top + 8 }
+        : { top: rect.bottom + 8 }),
+      maxHeight,
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setDropdownStyle(null);
+      return;
+    }
+
+    updateDropdownPosition();
+    window.addEventListener('scroll', updateDropdownPosition, true);
+    window.addEventListener('resize', updateDropdownPosition);
+    return () => {
+      window.removeEventListener('scroll', updateDropdownPosition, true);
+      window.removeEventListener('resize', updateDropdownPosition);
+    };
+  }, [isOpen, updateDropdownPosition]);
 
   // keep the highlighted option visible inside the scrollable list
   useEffect(() => {
@@ -226,15 +276,26 @@ export default function CustomSelect({
         </svg>
       </div>
 
-      {isOpen && (
-        <div
-          role="listbox"
-          className="absolute z-50 mt-2 w-full origin-top animate-[popIn_0.15s_ease-out] overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/60"
-        >
-          {options.length === 0 ? (
-            <div className="px-3 py-4 text-center text-xs text-muted">گزینه‌ای یافت نشد</div>
-          ) : (
-            <ul ref={listRef} className="max-h-60 overflow-y-auto p-1">
+      {isOpen &&
+        dropdownStyle &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            role="listbox"
+            style={{
+              position: 'fixed',
+              left: dropdownStyle.left,
+              width: dropdownStyle.width,
+              top: dropdownStyle.top,
+              bottom: dropdownStyle.bottom,
+              maxHeight: dropdownStyle.maxHeight,
+            }}
+            className="z-[100] origin-top animate-[popIn_0.15s_ease-out] overflow-hidden rounded-xl border border-border bg-surface shadow-2xl shadow-black/60"
+          >
+            {options.length === 0 ? (
+              <div className="px-3 py-4 text-center text-xs text-muted">گزینه‌ای یافت نشد</div>
+            ) : (
+              <ul ref={listRef} className="max-h-full overflow-y-auto p-1" style={{ maxHeight: dropdownStyle.maxHeight }}>
               {options.map((opt, index) => {
                 const isHighlighted = index === highlightedIndex;
                 const isSelected = selectedOption?.value === opt.value;
@@ -269,8 +330,9 @@ export default function CustomSelect({
               })}
             </ul>
           )}
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
 
       {hasError && (
         <p className="mt-1 text-xs font-medium text-[#f87171]">{error ?? fieldError}</p>

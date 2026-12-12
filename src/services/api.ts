@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000',
+  // Same-origin by default so requests go through the panel's nginx /api
+  // proxy; CSP and CORS then never come into play.
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
   timeout: 15000,
   headers: {
@@ -13,6 +15,10 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  const storeId = localStorage.getItem('rollchi_admin_store_id');
+  if (storeId) {
+    config.headers['x-store-id'] = storeId;
   }
   return config;
 });

@@ -1,5 +1,6 @@
-export type OrderStatus = 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+export type OrderStatus = 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'failed';
 export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
+export type OrderChannel = 'online' | 'pos';
 
 export interface OrderItem {
   id: string;
@@ -30,13 +31,15 @@ export interface ReceiptHistoryItem {
 
 export interface Order {
   id: string;
-  userId: string;
+  userId: string | null;
   user?: OrderUser;
+  store?: { id: string; name: string } | null;
+  channel?: OrderChannel;
   orderCode?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
   customerAddress?: string | null;
-  addressId: string;
+  addressId: string | null;
   deliveryMethodId: string | null;
   deliveryPrice: number;
   status: OrderStatus;
@@ -60,6 +63,12 @@ export const ORDER_STATUS: Record<OrderStatus, StatusConfig> = {
   shipped: { label: 'ارسال شده', cls: 'bg-[rgb(var(--primary-rgb)/0.12)] text-primary', dot: 'bg-primary' },
   delivered: { label: 'تحویل شده', cls: 'bg-[rgba(16,185,129,0.12)] text-emerald-400', dot: 'bg-emerald-400' },
   cancelled: { label: 'لغو شده', cls: 'bg-[rgba(239,68,68,0.12)] text-red-400', dot: 'bg-red-400' },
+  failed: { label: 'ناموفق', cls: 'bg-[rgba(239,68,68,0.12)] text-red-400', dot: 'bg-red-400' },
+};
+
+export const POS_PAYMENT_METHODS: Record<string, string> = {
+  cash: 'نقدی',
+  card: 'کارتخوان',
 };
 
 export const PAYMENT_STATUS: Record<PaymentStatus, StatusConfig> = {

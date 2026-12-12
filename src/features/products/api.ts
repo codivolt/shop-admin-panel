@@ -20,6 +20,10 @@ export function deleteProduct(id: string) {
   return api.delete(`/products/${id}`);
 }
 
+export function bulkUpdatePrices(categoryId: string, percentage: number) {
+  return api.put('/products/bulk-price', { categoryId, percentage });
+}
+
 export function uploadProductImage(form: FormData, config?: any) {
   return api.post('/products/upload-image', form, {
     headers: { 'Content-Type': 'multipart/form-data' },

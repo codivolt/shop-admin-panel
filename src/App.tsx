@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Provider } from 'react-redux';
+import { StoreProvider } from './context/StoreContext';
 import { store } from './store';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
@@ -14,6 +15,9 @@ import ProductsPage from './pages/products/ProductsPage';
 import ProductAddPage from './pages/products/ProductAddPage';
 import ProductEditPage from './pages/products/ProductEditPage';
 import FeaturedProductsPage from './pages/products/FeaturedProductsPage';
+import WarehousesPage from './pages/warehouses/WarehousesPage';
+import StoresPage from './pages/stores/StoresPage';
+import WarehouseDetailPage from './pages/warehouses/WarehouseDetailPage';
 import BrandsPage from './pages/brands/BrandsPage';
 import BrandAddPage from './pages/brands/BrandAddPage';
 import BrandEditPage from './pages/brands/BrandEditPage';
@@ -27,6 +31,7 @@ import UserProfilePage from './pages/users/UserProfilePage';
 import ReferralPage from './pages/referral/ReferralPage';
 import DiscountsPage from './pages/discounts/DiscountsPage';
 import OrdersPage from './pages/orders/OrdersPage';
+import PosPage from './pages/pos/PosPage';
 import NotificationsPage from './pages/notifications/NotificationsPage';
 import PermissionsPage from './pages/permissions/PermissionsPage';
 import DeliveryPage from './pages/delivery/DeliveryPage';
@@ -44,6 +49,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
       <Provider store={store}>
+        <StoreProvider>
         <BrowserRouter>
           <Toaster
             position="top-center"
@@ -103,6 +109,37 @@ export default function App() {
                   </PermissionGuard>
                 }
               />
+              <Route
+                path="warehouses"
+                element={
+                  <PermissionGuard
+                    permission={[
+                      PERMISSIONS.PRODUCTS_VIEW,
+                      PERMISSIONS.PRODUCTS_CREATE,
+                      PERMISSIONS.PRODUCTS_UPDATE,
+                      PERMISSIONS.PRODUCTS_DELETE,
+                    ]}
+                  >
+                    <WarehousesPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="warehouses/:id"
+                element={
+                  <PermissionGuard
+                    permission={[
+                      PERMISSIONS.PRODUCTS_VIEW,
+                      PERMISSIONS.PRODUCTS_CREATE,
+                      PERMISSIONS.PRODUCTS_UPDATE,
+                      PERMISSIONS.PRODUCTS_DELETE,
+                    ]}
+                  >
+                    <WarehouseDetailPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route path="stores" element={<StoresPage />} />
               <Route
                 path="products/add"
                 element={
@@ -267,6 +304,14 @@ export default function App() {
                 }
               />
               <Route
+                path="pos"
+                element={
+                  <PermissionGuard permission={PERMISSIONS.ORDERS_UPDATE}>
+                    <PosPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
                 path="orders"
                 element={
                   <PermissionGuard
@@ -350,6 +395,7 @@ export default function App() {
             </Route>
           </Routes>
         </BrowserRouter>
+        </StoreProvider>
       </Provider>
       </ThemeProvider>
     </QueryClientProvider>
