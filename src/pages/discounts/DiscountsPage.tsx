@@ -5,6 +5,7 @@ import Button from '../../components/button/Button';
 import toast from 'react-hot-toast';
 import DataTable, { type Column } from '../../components/table/DataTable';
 import StatCard from '../../components/stats/StatCard';
+import Toman from '../../components/ui/Toman';
 import StatGrid from '../../components/stats/StatGrid';
 import Modal from '../../components/layout/Modal';
 import PageHeader from '../../components/layout/PageHeader';
@@ -271,7 +272,7 @@ export default function DiscountsPage() {
         width: '12%',
         align: 'center',
         render: (value: number, row: DiscountCode) => (
-          <span className="font-mono font-semibold">{row.type === 'percent' ? `${value}%` : `${value.toLocaleString()} تومان`}</span>
+          <span className="font-mono font-semibold">{row.type === 'percent' ? `${value}%` : <>{value.toLocaleString()} <Toman /></>}</span>
         ),
       },
       {

@@ -47,8 +47,9 @@
   --shadow-tint: rgba(255, 45, 111, 0.3);
 
   /* Typography */
-  --font-sans: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Lalezar', 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Vazirmatn FD', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Lalezar', 'Vazirmatn FD', ui-sans-serif, system-ui, sans-serif;
+  --font-handwritten: 'Noto Nastaliq Urdu', 'Lalezar', 'Vazirmatn FD', cursive;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
 
   /* Radius */

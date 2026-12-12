@@ -4,11 +4,10 @@ import { Link } from 'react-router-dom';
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   Legend,
+  Line,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -22,7 +21,6 @@ import PageHeader from '../../components/layout/PageHeader';
 import JalaliDatePicker from '../../components/input/JalaliDatePicker';
 import StatCard from '../../components/stats/StatCard';
 import StatGrid from '../../components/stats/StatGrid';
-import DataTable, { type Column } from '../../components/table/DataTable';
 import { getDashboardStats, type BestSellingProduct } from '../../features/dashboard/api';
 import { formatCurrency, formatNumber } from '../../lib/format';
 
@@ -37,14 +35,15 @@ const CHART = {
   axis: 'var(--muted)',
 };
 
-const PIE_COLORS = [
-  CHART.primary,
-  CHART.secondary,
-  CHART.accent,
-  'rgb(var(--primary-600-rgb))',
-  'rgb(var(--secondary-600-rgb))',
-  'rgb(var(--accent-600-rgb))',
-];
+const STATUS_COLORS: Record<string, string> = {
+  'در انتظار': '#fbbf24',
+  'در حال پردازش': '#22d3ee',
+  'ارسال شده': '#ff2d6f',
+  'تحویل شده': '#34d399',
+  'لغو شده': '#f87171',
+  'ناموفق': '#f87171',
+};
+const statusColor = (name: string) => STATUS_COLORS[name] ?? CHART.primary;
 
 const tooltipStyle = {
   background: 'var(--surface)',
@@ -56,38 +55,11 @@ const tooltipStyle = {
 
 type BestSellerRow = BestSellingProduct & { id: string };
 
-const BEST_SELLER_COLUMNS: Column<BestSellerRow>[] = [
-  {
-    key: 'name',
-    label: 'محصول',
-    render: (_value, row) =>
-      row.slug ? (
-        <Link to={`/products/${row.slug}`} className="font-medium text-fg hover:text-primary">
-          {row.name}
-        </Link>
-      ) : (
-        <span className="font-medium text-fg">{row.name}</span>
-      ),
-  },
-  {
-    key: 'quantitySold',
-    label: 'تعداد فروش',
-    align: 'center',
-    render: (value: number) => formatNumber(value),
-  },
-  {
-    key: 'revenue',
-    label: 'مبلغ فروش',
-    align: 'center',
-    render: (value: number) => formatCurrency(value),
-  },
-];
-
 export default function DashboardPage() {
   const [from, setFrom] = useState(() => isoDate(new Date(Date.now() - 29 * DAY_MS)));
   const [to, setTo] = useState(() => isoDate(new Date()));
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isFetching, refetch } = useQuery({
     queryKey: ['dashboard-stats', from, to],
     queryFn: async () => (await getDashboardStats({ from, to })).data,
   });
@@ -116,7 +88,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" style={{ zoom: 0.7 }}> 
       <PageHeader
         title="داشبورد"
         description="گزارش فروش و آمار عملکرد فروشگاه در بازه زمانی دلخواه"
@@ -178,7 +150,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="میانگین ارزش سفارش"
-          value={formatCurrency(summary?.averageOrderValue ?? 0)}
+          value={formatCurrency(Math.round(summary?.averageOrderValue ?? 0))}
           color="neutral"
           hint={`${formatNumber(summary?.uniqueCustomers ?? 0)} مشتری یکتا`}
           icon={
@@ -196,10 +168,10 @@ export default function DashboardPage() {
           <h3 className="mb-4 text-base font-bold text-fg">روند فروش</h3>
           <div className="h-64 w-full" data-testid="sales-chart">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={salesOverTime} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+              <AreaChart data={salesOverTime} margin={{ top: 12, right: 12, left: 4, bottom: 0 }}>
                 <defs>
                   <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={CHART.primary} stopOpacity={0.4} />
+                    <stop offset="0%" stopColor={CHART.primary} stopOpacity={0.5} />
                     <stop offset="100%" stopColor={CHART.primary} stopOpacity={0} />
                   </linearGradient>
                 </defs>
@@ -210,28 +182,66 @@ export default function DashboardPage() {
                   tickFormatter={(value: string) =>
                     new Date(value).toLocaleDateString('fa-IR', { month: 'short', day: 'numeric' })
                   }
-                  minTickGap={24}
+                  minTickGap={28}
                   stroke={CHART.grid}
+                  axisLine={false}
+                  tickLine={false}
                 />
                 <YAxis
+                  yAxisId="revenue"
                   tick={{ fill: CHART.axis, fontSize: 11 }}
                   tickFormatter={(value: number) => formatNumber(value)}
-                  width={48}
+                  width={52}
                   stroke={CHART.grid}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  yAxisId="orders"
+                  orientation="right"
+                  tick={{ fill: CHART.axis, fontSize: 11 }}
+                  allowDecimals={false}
+                  width={32}
+                  stroke={CHART.grid}
+                  axisLine={false}
+                  tickLine={false}
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}
                   labelFormatter={(value: string) =>
                     new Date(value).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' })
                   }
-                  formatter={(value: number) => [formatCurrency(value), 'مبلغ فروش']}
+                  formatter={(value: number, name: string) => [
+                    name === 'revenue' ? formatCurrency(value) : `${formatNumber(value)} سفارش`,
+                    name === 'revenue' ? 'مبلغ فروش' : 'تعداد سفارش',
+                  ]}
                 />
                 <Area
+                  yAxisId="revenue"
                   type="monotone"
                   dataKey="revenue"
+                  name="revenue"
                   stroke={CHART.primary}
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   fill="url(#salesFill)"
+                  dot={false}
+                  activeDot={{ r: 4, strokeWidth: 0, fill: CHART.primary }}
+                />
+                <Line
+                  yAxisId="orders"
+                  type="monotone"
+                  dataKey="orders"
+                  name="orders"
+                  stroke={CHART.secondary}
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4, strokeWidth: 0, fill: CHART.secondary }}
+                />
+                <Legend
+                  wrapperStyle={{ fontSize: 12, color: CHART.axis, paddingTop: 8 }}
+                  formatter={(value: string) =>
+                    value === 'revenue' ? 'مبلغ فروش' : 'تعداد سفارش'
+                  }
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -239,63 +249,186 @@ export default function DashboardPage() {
         </Card>
 
         <Card padding="md">
-          <h3 className="mb-4 text-base font-bold text-fg">پرفروش‌ترین محصولات</h3>
-          <div className="h-64 w-full" data-testid="best-sellers-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartBestSellers} layout="vertical" margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} horizontal={false} />
-                <XAxis type="number" tick={{ fill: CHART.axis, fontSize: 11 }} stroke={CHART.grid} allowDecimals={false} />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  tick={{ fill: CHART.axis, fontSize: 11 }}
-                  width={96}
-                  stroke={CHART.grid}
-                />
-                <Tooltip contentStyle={tooltipStyle} formatter={(value: number) => [`${formatNumber(value)} عدد`, 'تعداد فروش']} />
-                <Bar dataKey="quantity" fill={CHART.secondary} radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-base font-bold text-fg">پرفروش‌ترین محصولات</h3>
+            <span className="text-xs text-muted">بر اساس تعداد فروش</span>
+          </div>
+          <div className="space-y-3" data-testid="best-sellers-chart">
+            {chartBestSellers.length === 0 ? (
+              <div className="flex h-40 flex-col items-center justify-center gap-2 text-muted">
+                <span className="text-sm">در این بازه فروشی ثبت نشده است</span>
+              </div>
+            ) : (
+              (() => {
+                const max = Math.max(...chartBestSellers.map((item) => item.quantity), 1);
+                return (
+                  <ul className="space-y-3">
+                    {chartBestSellers.map((item, index) => {
+                      const pct = Math.round((item.quantity / max) * 100);
+                      return (
+                        <li key={`${item.name}-${index}`} className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-3 text-sm">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold text-muted">
+                                {index + 1}
+                              </span>
+                              <span className="break-words text-fg-soft" title={item.name}>
+                                {item.name}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-xs font-semibold text-fg">
+                              {formatNumber(item.quantity)} عدد
+                            </span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-l from-secondary to-secondary-600 transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                );
+              })()
+            )}
           </div>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card padding="md">
-          <h3 className="mb-4 text-base font-bold text-fg">وضعیت سفارش‌ها</h3>
-          <div className="h-64 w-full" data-testid="status-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={statusBreakdown}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={48}
-                  outerRadius={80}
-                  paddingAngle={2}
-                >
-                  {statusBreakdown.map((entry, index) => (
-                    <Cell key={entry.name} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={tooltipStyle} formatter={(value: number) => [`${formatNumber(value)} سفارش`, 'تعداد']} />
-                <Legend wrapperStyle={{ fontSize: 12, color: CHART.axis }} />
-              </PieChart>
-            </ResponsiveContainer>
+        <Card padding="md" className="flex flex-col">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-base font-bold text-fg">وضعیت سفارش‌ها</h3>
+            <span className="text-xs text-muted">
+              {formatNumber(statusBreakdown.reduce((sum, entry) => sum + entry.value, 0))} سفارش
+            </span>
           </div>
+          {(() => {
+            const total = statusBreakdown.reduce((sum, entry) => sum + entry.value, 0);
+            if (total === 0) {
+              return (
+                <div
+                  className="flex h-52 w-full flex-col items-center justify-center gap-2 text-muted"
+                  data-testid="status-chart"
+                >
+                  <svg className="h-10 w-10 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">
+                    <path d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                    <path d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+                  </svg>
+                  <span className="text-sm">در این بازه سفارشی ثبت نشده است</span>
+                </div>
+              );
+            }
+            return (
+              <>
+                <div className="relative h-52 w-full" data-testid="status-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={statusBreakdown}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={58}
+                        outerRadius={86}
+                        paddingAngle={3}
+                        cornerRadius={6}
+                        stroke="none"
+                      >
+                        {statusBreakdown.map((entry) => (
+                          <Cell key={entry.name} fill={statusColor(entry.name)} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={tooltipStyle}
+                        formatter={(value: number, name: string) => [
+                          `${formatNumber(value)} سفارش (${Math.round((value / total) * 100)}%)`,
+                          name,
+                        ]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-2xl font-bold text-fg">{formatNumber(total)}</span>
+                    <span className="text-[11px] text-muted">کل سفارش‌ها</span>
+                  </div>
+                </div>
+                <ul className="mt-4 space-y-2.5">
+                  {statusBreakdown.map((entry) => {
+                    const pct = Math.round((entry.value / total) * 100);
+                    const color = statusColor(entry.name);
+                    return (
+                      <li key={entry.name} className="flex items-center gap-3 text-sm">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+                        <span className="min-w-0 flex-1 truncate text-fg-soft">{entry.name}</span>
+                        <span className="text-xs text-muted">{formatNumber(entry.value)}</span>
+                        <span className="w-9 text-left text-xs font-semibold text-fg">{pct}%</span>
+                        <div className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                          <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            );
+          })()}
         </Card>
 
         <Card className="lg:col-span-2" padding="md">
-          <h3 className="mb-4 text-base font-bold text-fg">محصولات پرفروش</h3>
-          <DataTable<BestSellerRow>
-            columns={BEST_SELLER_COLUMNS}
-            data={bestSellerRows}
-            loading={isLoading}
-            total={bestSellerRows.length}
-            emptyMessage="در این بازه فروشی ثبت نشده است"
-          />
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-base font-bold text-fg">محصولات پرفروش</h3>
+            <span className="text-xs text-muted">بر اساس مبلغ فروش</span>
+          </div>
+          {bestSellerRows.length === 0 ? (
+            <div className="flex h-40 flex-col items-center justify-center gap-2 text-muted">
+              <span className="text-sm">در این بازه فروشی ثبت نشده است</span>
+            </div>
+          ) : (
+            (() => {
+              const maxRevenue = Math.max(...bestSellerRows.map((row) => row.revenue), 1);
+              return (
+                <ul className="space-y-3">
+                  {bestSellerRows.map((row, index) => {
+                    const pct = Math.round((row.revenue / maxRevenue) * 100);
+                    return (
+                      <li key={row.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <span className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold text-muted">
+                              {index + 1}
+                            </span>
+                            {row.slug ? (
+                              <Link to={`/products/${row.slug}`} className="min-w-0 truncate font-medium text-fg hover:text-primary">
+                                {row.name}
+                              </Link>
+                            ) : (
+                              <span className="min-w-0 truncate font-medium text-fg">{row.name}</span>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-xs text-muted">
+                            {formatNumber(row.quantitySold)} عدد
+                          </span>
+                          <span className="shrink-0 text-xs font-semibold text-fg">
+                            {formatCurrency(row.revenue)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-l from-primary to-primary-600 transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              );
+            })()
+          )}
         </Card>
       </div>
     </div>

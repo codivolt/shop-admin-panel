@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../../components/layout/ConfirmDeleteModal';
 import QueryErrorState from '../../components/layout/QueryErrorState';
 import NoAccessState from '../../components/layout/NoAccessState';
 import StatCard from '../../components/stats/StatCard';
+import Toman from '../../components/ui/Toman';
 import StatGrid from '../../components/stats/StatGrid';
 import DataTable, { type Column } from '../../components/table/DataTable';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -218,7 +219,7 @@ export default function WarehouseDetailPage() {
         align: 'left',
         render: (_value, row) => (
           <span className="font-mono text-[11px] text-fg" dir="ltr">
-            {money(row.product.price)} تومان
+            {money(row.product.price)} <Toman />
           </span>
         ),
       },

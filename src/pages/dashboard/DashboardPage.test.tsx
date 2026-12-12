@@ -50,7 +50,7 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('تعداد سفارش')).toBeInTheDocument();
     expect(await screen.findByText('میانگین ارزش سفارش')).toBeInTheDocument();
 
-    expect(await screen.findByText('محصول تست')).toBeInTheDocument();
+    expect((await screen.findAllByText('محصول تست')).length).toBeGreaterThan(0);
     expect(screen.getByTestId('sales-chart')).toBeInTheDocument();
     expect(screen.getByTestId('best-sellers-chart')).toBeInTheDocument();
     expect(screen.getByTestId('status-chart')).toBeInTheDocument();

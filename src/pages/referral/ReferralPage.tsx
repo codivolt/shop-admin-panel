@@ -5,6 +5,7 @@ import Button from '../../components/button/Button';
 import toast from 'react-hot-toast';
 import DataTable, { type Column } from '../../components/table/DataTable';
 import StatCard from '../../components/stats/StatCard';
+import Toman from '../../components/ui/Toman';
 import StatGrid from '../../components/stats/StatGrid';
 import Modal from '../../components/layout/Modal';
 import PageHeader from '../../components/layout/PageHeader';
@@ -217,7 +218,7 @@ export default function ReferralPage() {
         label: 'مبلغ تخفیف',
         width: '15%',
         align: 'center',
-        render: (value: number | undefined) => (value ? `${value.toLocaleString()} تومان` : '—'),
+        render: (value: number | undefined) => (value ? <>{value.toLocaleString()} <Toman /></> : '—'),
       },
       {
         key: 'isActive',
